@@ -47,7 +47,7 @@ export interface GameState {
   offers: Record<string, { day: number; list: import('./contracts').Contract[] }>;
   growth: Record<string, { stage: number; delivered: number }>;
   growthNews?: string; // set when a town just grew, so the UI can celebrate
-  storms: { x: number; y: number; r: number; dx: number; dy: number }[];
+  storms: { x: number; y: number; r: number; dx: number; dy: number; age?: number; life?: number }[];
   workshops: Record<string, { stored: number; lastDay: number }>;
   crew: string[];
   pilots: { from: string; to: string; good: GoodId; earned: number }[];
@@ -181,17 +181,31 @@ export function sell(s: GameState, harborId: string, good: GoodId): string | nul
   return null;
 }
 
+/** Towns that know you give a discount on fuel and repairs: up to 30% off for a trusted friend. */
+export function serviceDiscount(s: GameState) {
+  const r = s.dockedAt ? s.rep[s.dockedAt] ?? 0 : 0;
+  return Math.min(0.3, Math.max(0, r) * 0.003);
+}
+
+export function fuelPrice(s: GameState) {
+  return FUEL_PRICE * (1 - serviceDiscount(s));
+}
+
+export function repairPrice(s: GameState) {
+  return REPAIR_PRICE * (1 - serviceDiscount(s));
+}
+
 export function refuelCost(s: GameState) {
-  return Math.ceil((fuelMax(s) - s.fuel) * FUEL_PRICE);
+  return Math.ceil((fuelMax(s) - s.fuel) * fuelPrice(s));
 }
 
 export function refuel(s: GameState): string | null {
   const missing = fuelMax(s) - s.fuel;
   if (missing < 0.5) return 'The tank is already full.';
-  const affordable = Math.min(missing, s.money / FUEL_PRICE);
+  const affordable = Math.min(missing, s.money / fuelPrice(s));
   if (affordable < 1) return 'Not enough money for fuel.';
   s.fuel += affordable;
-  s.money -= Math.ceil(affordable * FUEL_PRICE);
+  s.money -= Math.ceil(affordable * fuelPrice(s));
   if (s.money < 0) s.money = 0;
   return null;
 }
@@ -217,16 +231,16 @@ export function wear(s: GameState, distance: number) {
 }
 
 export function repairCost(s: GameState) {
-  return Math.ceil((100 - s.condition) * REPAIR_PRICE);
+  return Math.ceil((100 - s.condition) * repairPrice(s));
 }
 
 export function repair(s: GameState): string | null {
   const missing = 100 - s.condition;
   if (missing < 0.5) return 'The plane is in perfect shape.';
-  const affordable = Math.min(missing, s.money / REPAIR_PRICE);
+  const affordable = Math.min(missing, s.money / repairPrice(s));
   if (affordable < 1) return 'Not enough money for repairs.';
   s.condition += affordable;
-  s.money = Math.max(0, s.money - Math.ceil(affordable * REPAIR_PRICE));
+  s.money = Math.max(0, s.money - Math.ceil(affordable * repairPrice(s)));
   return null;
 }
 

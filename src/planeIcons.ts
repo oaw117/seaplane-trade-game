@@ -14,7 +14,7 @@ export const planeIconKey = (aircraftId: string) => `plane-${aircraftId}`;
 export function createPlaneIcons(scene: Phaser.Scene) {
   if (scene.textures.exists(planeIconKey('gull'))) return;
   bake(scene, 'gull', 130, 120, drawGull);
-  bake(scene, 'pelican', 180, 150, drawPelican);
+  bake(scene, 'pelican', 236, 160, drawPelican);
   bake(scene, 'clipper', 240, 190, drawClipper);
 }
 
@@ -49,27 +49,41 @@ function drawGull(g: Phaser.GameObjects.Graphics, cx: number, cy: number) {
   g.fillStyle(DARK).fillRect(cx - 18, cy - 52, 36, 4);
 }
 
-/** Twin-engine flying boat: boat hull, high wing with two engines and wingtip floats. */
+/** Twin-engine parasol flying boat (in the spirit of the classic patrol boats):
+ * a very long, slender wing held high on a pylon, two engines close in on the wing,
+ * floats at the very wingtips, a narrow boat hull, waist blisters and one tall fin. */
 function drawPelican(g: Phaser.GameObjects.Graphics, cx: number, cy: number) {
-  // hull
-  g.fillStyle(HULL).fillEllipse(cx, cy + 4, 32, 130);
-  g.lineStyle(2, DARK, 0.6).strokeEllipse(cx, cy + 4, 32, 130);
-  g.fillStyle(TRIM).fillRect(cx - 3, cy - 50, 6, 100);
-  // wing
-  g.fillStyle(WING).fillRoundedRect(cx - 86, cy - 26, 172, 26, 10);
-  g.lineStyle(2, DARK, 0.6).strokeRoundedRect(cx - 86, cy - 26, 172, 26, 10);
-  // wingtip floats
-  g.fillStyle(HULL).fillEllipse(cx - 76, cy - 8, 8, 24).fillEllipse(cx + 76, cy - 8, 8, 24);
-  // engines with propellers
-  for (const dx of [-36, 36]) {
-    g.fillStyle(DARK).fillEllipse(cx + dx, cy - 26, 14, 34);
-    g.fillRect(cx + dx - 16, cy - 46, 32, 4);
+  // narrow boat hull, longer behind the wing than in front
+  g.fillStyle(HULL).fillEllipse(cx, cy + 8, 22, 136);
+  g.lineStyle(2, DARK, 0.6).strokeEllipse(cx, cy + 8, 22, 136);
+  g.fillStyle(TRIM).fillRect(cx - 2, cy - 48, 4, 110);
+  // round observation blisters on each side of the waist
+  g.fillStyle(GLASS).lineStyle(1.5, DARK, 0.6);
+  g.fillCircle(cx - 11, cy + 26, 6).strokeCircle(cx - 11, cy + 26, 6);
+  g.fillCircle(cx + 11, cy + 26, 6).strokeCircle(cx + 11, cy + 26, 6);
+  // tailplane and the single tall fin
+  g.fillStyle(WING).fillRoundedRect(cx - 30, cy + 62, 60, 11, 4);
+  g.lineStyle(2, DARK, 0.6).strokeRoundedRect(cx - 30, cy + 62, 60, 11, 4);
+  g.fillStyle(DARK).fillRoundedRect(cx - 3, cy + 52, 6, 26, 2);
+  // the long straight parasol wing, tapering slightly at the tips
+  g.fillStyle(WING);
+  g.fillRoundedRect(cx - 112, cy - 24, 224, 20, 6);
+  g.lineStyle(2, DARK, 0.6).strokeRoundedRect(cx - 112, cy - 24, 224, 20, 6);
+  // pylon fairing joining wing to hull
+  g.fillStyle(HULL).fillRoundedRect(cx - 6, cy - 22, 12, 22, 3);
+  // wingtip floats (they fold up to make the tips in flight)
+  g.fillStyle(HULL).lineStyle(1.5, DARK, 0.6);
+  g.fillEllipse(cx - 104, cy - 12, 10, 22).strokeEllipse(cx - 104, cy - 12, 10, 22);
+  g.fillEllipse(cx + 104, cy - 12, 10, 22).strokeEllipse(cx + 104, cy - 12, 10, 22);
+  // two engines tucked close to the hull, propellers ahead of the leading edge
+  for (const dx of [-26, 26]) {
+    g.fillStyle(DARK).fillEllipse(cx + dx, cy - 22, 14, 34);
+    g.fillStyle(0x566573).fillCircle(cx + dx, cy - 38, 4);
+    g.fillStyle(DARK).fillRect(cx + dx - 17, cy - 42, 34, 3);
   }
-  // tail: twin fins on a tailplane
-  g.fillStyle(WING).fillRoundedRect(cx - 34, cy + 50, 68, 12, 4);
-  g.fillStyle(DARK).fillRect(cx - 34, cy + 46, 5, 20).fillRect(cx + 29, cy + 46, 5, 20);
-  // cockpit
-  g.fillStyle(GLASS).fillEllipse(cx, cy - 46, 16, 14);
+  // cockpit glazing in the nose
+  g.fillStyle(GLASS).fillEllipse(cx, cy - 50, 12, 14);
+  g.fillStyle(0xaed6f1).fillCircle(cx, cy - 58, 4);
 }
 
 /** Four-engine flying boat: long deep hull, broad wing, four engines, sponsons. */

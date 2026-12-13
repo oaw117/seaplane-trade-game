@@ -1,5 +1,5 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
-import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, FUEL_PRICE, TOWN_SIZES, WORKSHOPS, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
+import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, TOWN_SIZES, WORKSHOPS, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
 import { weatherRumors } from './weather';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
@@ -16,6 +16,8 @@ import {
   currentLevel,
   refuel,
   refuelCost,
+  fuelPrice,
+  serviceDiscount,
   repair,
   repairCost,
   sell,
@@ -200,7 +202,9 @@ function renderPanel() {
     }
     case 'fuel': {
       const cost = refuelCost(s);
-      body.append(para(`Tank: ${Math.round(s.fuel)} of ${fuelMax(s)} units. Fuel costs $${FUEL_PRICE} a unit.`));
+      body.append(para(`Tank: ${Math.round(s.fuel)} of ${fuelMax(s)} units. Fuel costs $${fuelPrice(s).toFixed(2)} a unit.`));
+      if (serviceDiscount(s) > 0) body.append(para(`They know you here: ${Math.round(serviceDiscount(s) * 100)}% off fuel and repairs.`, 'gain'));
+      else body.append(para('Build up your reputation here and fuel and repairs get cheaper.', 'muted'));
       body.append(button(cost > 0 ? `Fill the tank ($${cost})` : 'The tank is full', () => act(refuel(s)), cost === 0 || s.money < 1));
       break;
     }
@@ -208,6 +212,7 @@ function renderPanel() {
       const cost = repairCost(s);
       body.append(para(`The ${aircraft(s).name} is at ${Math.round(s.condition)}% condition.`));
       body.append(para('A worn plane burns more fuel, so long trips get shorter. The mechanic patches you up for a fee.', 'muted'));
+      if (serviceDiscount(s) > 0) body.append(para(`Friend of the town: ${Math.round(serviceDiscount(s) * 100)}% off repairs.`, 'gain'));
       body.append(button(cost > 0 ? `Full repair ($${cost})` : 'Nothing to fix', () => act(repair(s)), cost === 0 || s.money < 1));
       break;
     }

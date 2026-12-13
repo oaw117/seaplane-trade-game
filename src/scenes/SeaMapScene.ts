@@ -80,6 +80,10 @@ export class SeaMapScene extends Phaser.Scene {
   private shipGfx!: Phaser.GameObjects.Graphics;
   private plumeGfx!: Phaser.GameObjects.Graphics;
   private inAsh = false;
+  private nearEdge = false;
+  private traffic: { kind: 'ship' | 'plane'; x: number; y: number; tx: number; ty: number; speed: number; color: number }[] = [];
+  private trafficGfx!: Phaser.GameObjects.Graphics;
+  private lastWindDay = -1;
 
   constructor() {
     super('SeaMap');
@@ -106,6 +110,10 @@ export class SeaMapScene extends Phaser.Scene {
     this.plumeGfx = this.add.graphics().setDepth(11);
     this.drawPlumes();
     this.drawShips();
+    this.trafficGfx = this.add.graphics().setDepth(9);
+    for (let i = 0; i < 5; i++) this.traffic.push(this.newTraffic('ship', true));
+    for (let i = 0; i < 3; i++) this.traffic.push(this.newTraffic('plane', true));
+    this.lastWindDay = Math.floor(this.s.day);
     while (this.s.storms.length < STORM_COUNT) this.s.storms.push(this.newStorm());
     this.drawStorms();
     this.discoverLandmarksNear(this.s.x, this.s.y, REVEAL_RADIUS, false);
@@ -133,6 +141,7 @@ export class SeaMapScene extends Phaser.Scene {
   }
 
   update(_time: number, deltaMs: number) {
+    if (!this.eventOpen) this.ambient(deltaMs / 1000);
     if (!this.target || this.chartOpen || this.eventOpen) return;
     const dt = deltaMs / 1000;
     const dist = Phaser.Math.Distance.Between(this.s.x, this.s.y, this.target.x, this.target.y);
@@ -163,6 +172,8 @@ export class SeaMapScene extends Phaser.Scene {
       this.drawRoute();
       this.revealAroundPlane();
       this.checkBingo();
+      this.checkEdge();
+      this.checkWindShift();
       this.checkDiscoveries();
       this.discoverLandmarksNear(this.s.x, this.s.y, this.revealRadius(), true);
       this.checkMissingShip();
@@ -480,19 +491,29 @@ export class SeaMapScene extends Phaser.Scene {
 
   // ---- weather ----
 
-  private newStorm() {
+  private newStorm(fresh = false) {
     const a = Math.random() * Math.PI * 2;
+    const life = 2 + Math.random() * 4; // days from first squall to blowing out
     return {
       x: Math.random() * WORLD_WIDTH,
       y: Math.random() * WORLD_HEIGHT,
       r: 220 + Math.random() * 220,
       dx: Math.cos(a),
       dy: Math.sin(a),
+      life,
+      age: fresh ? 0 : Math.random() * life,
     };
   }
 
+  /** How big a storm is right now: it builds up, peaks, then fades away. */
+  private stormSize(st: { r: number; age?: number; life?: number }) {
+    if (st.age === undefined || !st.life) return st.r;
+    const k = Math.sin(Math.PI * Phaser.Math.Clamp(st.age / st.life, 0, 1));
+    return st.r * Math.max(0, Math.min(1, k * 1.3));
+  }
+
   private stormAt(x: number, y: number) {
-    return this.s.storms.find((st) => Phaser.Math.Distance.Between(x, y, st.x, st.y) < st.r);
+    return this.s.storms.find((st) => Phaser.Math.Distance.Between(x, y, st.x, st.y) < this.stormSize(st) * 0.9);
   }
 
   /** Storms drift across the sea as days pass and blow themselves out at the edges. */
@@ -500,8 +521,10 @@ export class SeaMapScene extends Phaser.Scene {
     this.s.storms = this.s.storms.map((st) => {
       const x = st.x + st.dx * STORM_DRIFT * days;
       const y = st.y + st.dy * STORM_DRIFT * days;
+      const age = (st.age ?? 0) + days;
       const out = x < -st.r || y < -st.r || x > WORLD_WIDTH + st.r || y > WORLD_HEIGHT + st.r;
-      return out ? this.newStorm() : { ...st, x, y };
+      const spent = st.life !== undefined && age > st.life;
+      return out || spent ? this.newStorm(true) : { ...st, x, y, age };
     });
     this.drawStorms();
   }
@@ -510,16 +533,122 @@ export class SeaMapScene extends Phaser.Scene {
     const g = this.stormGfx.clear();
     const t = this.time.now / 1000;
     for (const st of this.s.storms) {
-      g.fillStyle(0x566573, 0.42).fillCircle(st.x, st.y, st.r);
-      g.fillStyle(0x34495e, 0.35).fillCircle(st.x + st.r * 0.2, st.y - st.r * 0.15, st.r * 0.6);
+      const r = this.stormSize(st);
+      if (r < 20) continue;
+      const pulse = 1 + Math.sin(t * 0.8 + st.x) * 0.03;
+      g.fillStyle(0x566573, 0.42).fillCircle(st.x, st.y, r * pulse);
+      for (let k = 0; k < 3; k++) {
+        const a = t * 0.15 + k * 2.1;
+        g.fillStyle(0x34495e, 0.3).fillCircle(st.x + Math.cos(a) * r * 0.3, st.y + Math.sin(a) * r * 0.3, r * 0.5);
+      }
       g.lineStyle(4, 0xd6eaf8, 0.5);
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2 + t * 0.2;
-        const rx = st.x + Math.cos(a) * st.r * 0.6;
-        const ry = st.y + Math.sin(a) * st.r * 0.6;
-        g.lineBetween(rx, ry, rx - 14, ry + 34);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + t * 0.3;
+        const d = r * (0.35 + ((i * 37) % 10) / 20);
+        const fall = ((t * 60 + i * 13) % 30);
+        const rx = st.x + Math.cos(a) * d;
+        const ry = st.y + Math.sin(a) * d + fall;
+        g.lineBetween(rx, ry, rx - 12, ry + 30);
+      }
+      // lightning now and then in a mature storm
+      if (r > st.r * 0.8 && Math.sin(t * 3.3 + st.y) > 0.985) {
+        g.lineStyle(5, 0xfdf6e3, 0.9);
+        const lx = st.x + Math.sin(st.x) * r * 0.3;
+        const ly = st.y - r * 0.3;
+        g.lineBetween(lx, ly, lx + 20, ly + 50).lineBetween(lx + 20, ly + 50, lx - 5, ly + 70).lineBetween(lx - 5, ly + 70, lx + 15, ly + 120);
       }
     }
+  }
+
+  // ---- ambient life: weather animation and other traffic ----
+
+  private ambient(dt: number) {
+    // a little weather keeps moving even while you sit on the water
+    if (!this.chartOpen) {
+      for (const st of this.s.storms) {
+        st.x += st.dx * 6 * dt;
+        st.y += st.dy * 6 * dt;
+      }
+    }
+    this.drawStorms();
+    this.moveTraffic(dt);
+  }
+
+  private trafficPoints() {
+    return [...HARBORS.map((h) => ({ x: h.x, y: h.y })), ...LANDMARKS.map((l) => ({ x: l.x, y: l.y }))];
+  }
+
+  private newTraffic(kind: 'ship' | 'plane', anywhere = false) {
+    const pts = this.trafficPoints();
+    const from = Phaser.Utils.Array.GetRandom(pts);
+    let to = Phaser.Utils.Array.GetRandom(pts);
+    while (to === from) to = Phaser.Utils.Array.GetRandom(pts);
+    const k = anywhere ? Math.random() : 0;
+    const colors = kind === 'ship' ? [0x8e5a3c, 0x2c3e50, 0x7b241c, 0xf0e6d2] : [0xf4d03f, 0x2e86c1, 0x27ae60, 0xd35400];
+    return {
+      kind,
+      x: from.x + (to.x - from.x) * k,
+      y: from.y + (to.y - from.y) * k,
+      tx: to.x,
+      ty: to.y,
+      speed: kind === 'ship' ? 25 + Math.random() * 15 : 110 + Math.random() * 60,
+      color: Phaser.Utils.Array.GetRandom(colors),
+    };
+  }
+
+  private moveTraffic(dt: number) {
+    const g = this.trafficGfx.clear();
+    const move = !this.chartOpen;
+    this.traffic = this.traffic.map((v) => {
+      const d = Phaser.Math.Distance.Between(v.x, v.y, v.tx, v.ty);
+      if (d < 20) return this.newTraffic(v.kind);
+      const a = Phaser.Math.Angle.Between(v.x, v.y, v.tx, v.ty);
+      if (move) {
+        v.x += Math.cos(a) * v.speed * dt;
+        v.y += Math.sin(a) * v.speed * dt;
+      }
+      this.drawTraffic(g, v, a);
+      return v;
+    });
+  }
+
+  private drawTraffic(g: Phaser.GameObjects.Graphics, v: { kind: 'ship' | 'plane'; x: number; y: number; color: number }, a: number) {
+    const c = Math.cos(a), sn = Math.sin(a);
+    const P = (fx: number, sy: number) => new Phaser.Math.Vector2(v.x + c * fx - sn * sy, v.y + sn * fx + c * sy);
+    if (v.kind === 'ship') {
+      // wake, then hull pointed at the bow, then a funnel or sail
+      g.lineStyle(3, 0xffffff, 0.35);
+      const w1 = P(-30, 0), w2 = P(-70, -12), w3 = P(-70, 12);
+      g.lineBetween(w1.x, w1.y, w2.x, w2.y).lineBetween(w1.x, w1.y, w3.x, w3.y);
+      g.fillStyle(v.color, 1).fillPoints([P(30, 0), P(14, -9), P(-26, -9), P(-26, 9), P(14, 9)], true);
+      g.fillStyle(0xfdf6e3, 1).fillPoints([P(8, -5), P(-14, -5), P(-14, 5), P(8, 5)], true);
+      const f = P(-4, 0);
+      g.fillStyle(0x1b2631, 1).fillCircle(f.x, f.y, 4);
+    } else {
+      // little shadow offset on the water, then a tiny float plane
+      const sh = { x: v.x + 18, y: v.y + 22 };
+      g.fillStyle(0x000000, 0.15).fillEllipse(sh.x, sh.y, 40, 16);
+      g.fillStyle(v.color, 1).fillPoints([P(22, -3), P(22, 3), P(-20, 2), P(-20, -2)], true);
+      g.fillPoints([P(6, -34), P(14, -34), P(14, 34), P(6, 34)], true);
+      g.fillPoints([P(-14, -11), P(-18, -11), P(-18, 11), P(-14, 11)], true);
+    }
+  }
+
+  /** Warn once when the plane strays out toward the empty ocean at the map edge. */
+  private checkEdge() {
+    const m = 320;
+    const near = this.s.x < m || this.s.y < m || this.s.x > WORLD_WIDTH - m || this.s.y > WORLD_HEIGHT - m;
+    if (near && !this.nearEdge) toast('Open ocean ahead! There is nothing out there but water for a thousand miles. Turn back before your fuel runs dry.');
+    this.nearEdge = near;
+  }
+
+  /** The wind changes day to day; tell the pilot when it swings round. */
+  private checkWindShift() {
+    const day = Math.floor(this.s.day);
+    if (day === this.lastWindDay) return;
+    this.lastWindDay = day;
+    const el = document.getElementById('wind');
+    toast(`A new day, and the weather turns. ${el?.textContent ?? ''}.`);
   }
 
   private discoverLandmarksNear(x: number, y: number, radius: number, announce: boolean) {

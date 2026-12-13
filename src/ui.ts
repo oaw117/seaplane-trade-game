@@ -27,6 +27,9 @@ import {
   hirePilot,
   buyShip,
   workshopAt,
+  avgPaid,
+  notePrice,
+  noteAllPrices,
   buyWorkshop,
   collectWorkshop,
 } from './state';
@@ -163,7 +166,11 @@ function renderPanel() {
         const local = h.produces.includes(g.id);
         const cls = sp < base * 0.95 ? 'cheap' : sp > base * 1.05 ? 'dear' : '';
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${g.name}${local ? ' <span class="local">local</span>' : ''}</td><td class="${cls}">$${local ? bp : sp}</td><td>${s.cargo[g.id]}</td><td></td>`;
+        const held = s.cargo[g.id];
+        const avg = Math.round(avgPaid(s, g.id));
+        const deal = !local && held > 0 ? (sp >= avg ? 'gain' : 'loss') : '';
+        const paidNote = held > 0 ? `<span class="paid">paid ~$${avg} each${deal ? `, <span class="${deal}">${sp - avg >= 0 ? '+' : ''}$${sp - avg}</span>` : ''}</span>` : '';
+        tr.innerHTML = `<td>${g.name}${local ? ' <span class="local">local</span>' : ''}</td><td class="${cls}">$${local ? bp : sp}</td><td>${held}${paidNote}</td><td></td>`;
         const cell = tr.lastElementChild!;
         if (local) cell.append(button('Buy', () => act(buy(s, h.id, g.id)), s.money < bp || cargoCount(s) >= cargoMax(s)));
         else cell.append(button('Sell', () => act(sell(s, h.id, g.id)), s.cargo[g.id] <= 0));
@@ -205,7 +212,23 @@ function renderPanel() {
     }
     case 'tavern': {
       body.append(para('Pilots and sailors trade gossip over a cold drink.', 'muted'));
-      for (const tip of priceTips(s, h.id)) body.append(para(`&ldquo;${tip}&rdquo;`, 'rumor'));
+      const boosted = s.rumBoost === `${h.id}:${Math.floor(s.day)}`;
+      for (const tip of priceTips(s, h.id, boosted ? 5 : 2)) body.append(para(`&ldquo;${tip}&rdquo;`, 'rumor'));
+      if (boosted) {
+        body.append(para('The whole tavern is talking after your rum. Your chart now has their price news for every town you know.', 'muted'));
+      } else if (s.cargo.rum > 0) {
+        body.append(
+          button('Share a crate of rum (better rumors)', () => {
+            s.cargo.rum -= 1;
+            s.paid.rum = Math.max(0, (s.paid.rum ?? 0) - avgPaid(s, 'rum'));
+            s.rumBoost = `${h.id}:${Math.floor(s.day)}`;
+            for (const x of HARBORS) if (x.id !== h.id && s.known.includes(x.id)) noteAllPrices(s, x.id, true);
+            act(null);
+          }),
+        );
+      } else {
+        body.append(para('Locals talk more freely with a crate of rum on the table.', 'muted'));
+      }
       const unknownLeft = HARBORS.some((x) => !s.known.includes(x.id));
       if (h.rumor && unknownLeft) body.append(para(`&ldquo;${h.rumor}&rdquo;`, 'rumor'));
       if (h.hangarRumor) body.append(para(`&ldquo;${h.hangarRumor}&rdquo;`, 'rumor'));
@@ -370,7 +393,7 @@ function renderPanel() {
 }
 
 /** Gossip about where goods sell well, based on the real prices at towns you know. */
-function priceTips(s: GameState, here: string): string[] {
+function priceTips(s: GameState, here: string, count = 2): string[] {
   const tips: { gain: number; text: string }[] = [];
   const origin = HARBORS.find((x) => x.id === here)!;
   for (const g of GOODS.filter((x) => origin.produces.includes(x.id))) {
@@ -379,11 +402,13 @@ function priceTips(s: GameState, here: string): string[] {
       if (other.id === here || !s.known.includes(other.id)) continue;
       const price = sellPrice(s, other.id, g.id);
       const gain = price - cost;
-      if (gain > 0) tips.push({ gain, text: `${g.name} is fetching $${price} a crate in ${other.name}.` });
+      if (gain > 0) tips.push({ gain, text: `${g.name} is fetching $${price} a crate in ${other.name}.`, town: other.id, good: g.id } as never);
     }
   }
   tips.sort((a, b) => b.gain - a.gain);
-  const out = tips.slice(0, 2).map((t) => t.text);
+  const chosen = tips.slice(0, count) as unknown as { text: string; town: string; good: (typeof GOODS)[number]['id'] }[];
+  for (const t of chosen) notePrice(s, t.town, t.good, true); // rumors go on your chart
+  const out = chosen.map((t) => t.text);
   if (out.length === 0) out.push("Nothing here is worth hauling to the towns you know. Try selling what you're carrying.");
   return out;
 }

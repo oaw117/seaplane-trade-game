@@ -10,6 +10,7 @@ import {
   LandmarkDef,
   PLANE,
   QUESTS,
+  GOODS,
   REVEAL_RADIUS,
   START_REVEAL_RADIUS,
   TOW_FEE,
@@ -22,7 +23,7 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../data';
-import { shipProgress, settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
+import { noteAllPrices, avgPaid, shipProgress, settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
 import { toast, updateHud } from '../ui';
 import { DocksData } from './DocksScene';
 import { EVENT_CHECK_EVERY, rollEvent, showEvent } from '../events';
@@ -37,6 +38,8 @@ const LAND = 0xe9d8a6;
 const LAND_EDGE = 0xa9915a;
 const HARBOR_TAP_RADIUS = 110;
 const TAP_SLOP = 12;
+// typical prices, used to judge which goods a town pays well for
+const GOODS_BASE: Record<string, number> = { fish: 10, crabs: 16, coconuts: 9, bananas: 10, pearls: 80, supplies: 20, rum: 28 };
 const FLY_ZOOM = 1; // the normal flying view is close in; open the chart to see the whole sea // pixels a finger can move and still count as a tap rather than a drag
 const FOG_RES = 8; // fog texture is 1/8 of world size, which also gives it soft edges
 const REVEAL_STEP = 140; // record a revealed point every this many units flown
@@ -62,6 +65,7 @@ export class SeaMapScene extends Phaser.Scene {
   private dragStart: { x: number; y: number; scrollX: number; scrollY: number } | null = null;
   private dragging = false;
   private saveTimer = 0;
+  private chartNotes: Phaser.GameObjects.Text[] = [];
   private chartOpen = false;
   private eventOpen = false;
   private sinceEvent = 0;
@@ -104,11 +108,17 @@ export class SeaMapScene extends Phaser.Scene {
     this.setupInput();
 
     document.getElementById('btn-chart')!.onclick = () => this.toggleChart(!this.chartOpen);
+    this.events.on('wake', (_sys: unknown, data?: { chart?: boolean }) => {
+      if (data?.chart) this.toggleChart(true);
+    });
     updateHud(this.s);
     this.updateRange();
     this.range.setVisible(false);
     this.updateHeadingReadout();
-    if (this.s.dockedAt) this.time.delayedCall(0, () => this.openHarbor(this.s.dockedAt!, false));
+    if (this.s.dockedAt) {
+      noteAllPrices(this.s, this.s.dockedAt, false);
+      this.time.delayedCall(0, () => this.openHarbor(this.s.dockedAt!, false));
+    }
     save(this.s);
   }
 
@@ -237,6 +247,7 @@ export class SeaMapScene extends Phaser.Scene {
   private dock(id: string) {
     this.s.dockedAt = id;
     recoverPrices(this.s);
+    noteAllPrices(this.s, id, false);
     for (const m of deliverContracts(this.s, id)) toast(m);
     const settled = settleDays(this.s);
     if (settled) toast(settled);
@@ -301,6 +312,55 @@ export class SeaMapScene extends Phaser.Scene {
       updateHud(this.s);
       save(this.s);
     });
+  }
+
+  /** On the chart, list what you know of each town's prices and what your hold would fetch there. */
+  private drawChartNotes() {
+    this.clearChartNotes();
+    const names = Object.fromEntries(GOODS.map((g) => [g.id, g.name]));
+    for (const h of HARBORS) {
+      if (!this.s.known.includes(h.id)) continue;
+      const seen = this.s.seen[h.id];
+      const lines: string[] = [];
+      if (!seen) lines.push('Prices unknown');
+      else {
+        const entries = Object.entries(seen);
+        const local = entries.filter(([g]) => h.produces.includes(g as never)).map(([g, v]) => `${names[g]} $${v.p}`);
+        const pays = entries
+          .filter(([g]) => !h.produces.includes(g as never))
+          .sort((a, b) => b[1].p / (GOODS_BASE[a[0]] ?? 1) - a[1].p / (GOODS_BASE[b[0]] ?? 1))
+          .slice(0, 3)
+          .map(([g, v]) => `${names[g]} $${v.p}`);
+        if (local.length) lines.push(`Sells: ${local.join(', ')}`);
+        if (pays.length) lines.push(`Pays well: ${pays.join(', ')}`);
+        let value = 0;
+        for (const g of GOODS) {
+          const n = this.s.cargo[g.id];
+          if (n > 0 && !h.produces.includes(g.id) && seen[g.id]) value += n * seen[g.id].p;
+        }
+        if (value > 0) lines.push(`Your hold: ~$${value}`);
+        const days = Math.floor(this.s.day) - Math.max(...entries.map(([, v]) => v.day));
+        const rumor = entries.some(([, v]) => v.rumor);
+        lines.push(rumor ? '(from rumors)' : days === 0 ? '(seen today)' : `(seen ${days} day${days > 1 ? 's' : ''} ago)`);
+      }
+      const t = this.add
+        .text(h.x, h.y + 110, lines.join('\n'), {
+          fontFamily: 'Georgia, serif',
+          fontSize: '78px',
+          color: '#0b3d5c',
+          backgroundColor: 'rgba(253,246,227,0.88)',
+          padding: { x: 14, y: 8 },
+          align: 'center',
+        })
+        .setOrigin(0.5, 0)
+        .setDepth(13);
+      this.chartNotes.push(t);
+    }
+  }
+
+  private clearChartNotes() {
+    for (const t of this.chartNotes) t.destroy();
+    this.chartNotes = [];
   }
 
   /** Your cargo ships, steaming along their routes (under the fog, like everything else). */
@@ -410,6 +470,12 @@ export class SeaMapScene extends Phaser.Scene {
         this.cameras.main.resetFX();
         this.cameras.main.fadeIn(300);
         toast('Tap a town or open water to fly there.');
+      },
+      onChart: () => {
+        this.scene.stop('Docks');
+        document.body.classList.remove('in-docks');
+        this.scene.wake(undefined, { chart: true });
+        this.cameras.main.resetFX();
       },
       onReset: () => {
         this.scene.stop('Docks');
@@ -675,7 +741,22 @@ export class SeaMapScene extends Phaser.Scene {
 
   /** The big chart: zoomed right out, flight paused, drag to look around. */
   private toggleChart(open: boolean) {
+    if (!open && this.s.dockedAt && !this.target) {
+      // looked at the chart from the docks: go back there
+      this.chartOpen = false;
+      document.body.classList.remove('chart-open');
+      this.clearChartNotes();
+      this.plane.setScale(0.7);
+      this.range.setVisible(false);
+      for (const t of this.harborLabels.values()) t.setScale(1);
+      for (const t of this.landmarkLabels.values()) t.setScale(1);
+      this.fitCamera();
+      this.openHarbor(this.s.dockedAt, false);
+      return;
+    }
     this.chartOpen = open;
+    if (open) this.drawChartNotes();
+    else this.clearChartNotes();
     document.body.classList.toggle('chart-open', open);
     const cam = this.cameras.main;
     if (open) cam.stopFollow();

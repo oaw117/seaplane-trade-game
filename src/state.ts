@@ -53,6 +53,9 @@ export interface GameState {
   pilots: { from: string; to: string; good: GoodId; earned: number }[];
   lastSettledDay: number;
   ships: { from: string; to: string; good: GoodId; earned: number; startDay: number; name: string }[];
+  paid: Record<string, number>; // total paid for the goods now in the hold, per good
+  seen: Record<string, Record<string, { p: number; day: number; rumor: boolean }>>; // last prices you know per town
+  rumBoost?: string; // "harborId:day" when you bought the tavern a round
   activeQuest: string | null;
   doneQuests: string[];
 }
@@ -95,6 +98,8 @@ export function newGame(): GameState {
     pilots: [],
     lastSettledDay: 1,
     ships: [],
+    paid: {},
+    seen: {},
     activeQuest: null,
     doneQuests: [],
   };
@@ -149,6 +154,7 @@ export function buy(s: GameState, harborId: string, good: GoodId): string | null
   if (s.money < cost) return 'Not enough money.';
   s.money -= cost;
   s.cargo[good] += 1;
+  s.paid[good] = (s.paid[good] ?? 0) + cost;
   s.prices[harborId][good] *= 1 + PRICE_STEP; // buying up stock makes it pricier
   return null;
 }
@@ -157,6 +163,7 @@ export function sell(s: GameState, harborId: string, good: GoodId): string | nul
   if (s.cargo[good] <= 0) return 'You have none to sell.';
   if (HARBORS.find((h) => h.id === harborId)!.produces.includes(good)) return 'They make that here, so nobody will buy it.';
   s.money += sellPrice(s, harborId, good);
+  s.paid[good] = Math.max(0, (s.paid[good] ?? 0) - avgPaid(s, good));
   s.cargo[good] -= 1;
   const need = townNeed(s, harborId);
   if (need && need.good === good) {
@@ -354,4 +361,19 @@ export function settleDays(s: GameState): string | null {
   }
   if (wages === 0 && income === 0) return null;
   return `${days} day${days > 1 ? 's' : ''} passed: your pilots and ships earned $${Math.round(income)}, wages cost $${wages}.`;
+}
+
+/** Average price paid per crate of a good in the hold (free goods count as $0). */
+export function avgPaid(s: GameState, good: GoodId) {
+  return s.cargo[good] > 0 ? (s.paid[good] ?? 0) / s.cargo[good] : 0;
+}
+
+/** Remember a town's prices, from a visit (exact) or a rumor. */
+export function notePrice(s: GameState, harborId: string, good: GoodId, rumor: boolean) {
+  s.seen[harborId] = s.seen[harborId] ?? {};
+  s.seen[harborId][good] = { p: sellPrice(s, harborId, good), day: Math.floor(s.day), rumor };
+}
+
+export function noteAllPrices(s: GameState, harborId: string, rumor: boolean) {
+  for (const g of GOODS) notePrice(s, harborId, g.id, rumor);
 }

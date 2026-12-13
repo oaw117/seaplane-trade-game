@@ -10,6 +10,7 @@ export interface DocksData {
   harborId: string;
   onChange: () => void;
   onLeave: () => void;
+  onChart: () => void;
   onReset: () => void;
 }
 
@@ -99,6 +100,11 @@ export class DocksScene extends Phaser.Scene {
     document.getElementById('docks-name')!.textContent = h.name;
     document.getElementById('docks-blurb')!.textContent = h.blurb;
     (document.getElementById('btn-takeoff') as HTMLButtonElement).onclick = () => this.leave();
+    (document.getElementById('btn-docks-chart') as HTMLButtonElement).onclick = () => {
+      closeLocation();
+      bar.classList.add('hidden');
+      this.d.onChart();
+    };
     bar.classList.remove('hidden');
   }
 

@@ -35,6 +35,8 @@ Then open the address it prints (on your phone too, if it's on the same Wi-Fi).
 - Buy coastal steamers at the Port Halcyon and Coral Bay shipyards (harbor master's office). They haul 20 crates on a fixed route and you can watch them steam along on the map.
 - Things happen over open water: floating cargo, distress flares, sky pirates, tailwinds and bird strikes.
 - Buy a workshop (smokehouse, fishing fleet, coconut grove, pearl beds) from a town's market. It produces goods every day for you to collect when you visit.
+- The Chart (also openable from the docks) shows what you know of each town's prices, how old that news is, and roughly what your hold would fetch there. Buy the tavern a crate of rum for price news from every town.
+- The market shows what you paid for the goods in your hold, so you can see whether a sale is a good deal.
 - The Survey Office pays a bounty for every new town and landmark you chart, and the survey board gives clues to what's still out there.
 - Lighthouses, volcanoes and reefs are charted as the fog clears, and the hints use them as reference points.
 - Drag to look around (mouse wheel zooms on PC). Progress saves automatically.

@@ -80,3 +80,8 @@ body.in-docks #btn-help { bottom: 76px; }
 #guide h3 { margin: 12px 0 2px; font-size: 15px; color: #0b3d5c; }
 #guide p { margin: 0; font-size: 14px; line-height: 1.4; }
 #guide button { margin-top: 14px; width: 100%; }
+
+.docks-buttons { display: flex; gap: 8px; flex: none; }
+.paid { font-size: 11px; color: #7f8c8d; display: block; }
+.gain { color: #1e8449; font-weight: bold; }
+.loss { color: #c0392b; font-weight: bold; }

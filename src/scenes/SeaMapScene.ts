@@ -22,7 +22,7 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../data';
-import { settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
+import { shipProgress, settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
 import { toast, updateHud } from '../ui';
 import { DocksData } from './DocksScene';
 import { DAYS_PER_UNIT, deliverContracts } from '../contracts';
@@ -64,6 +64,7 @@ export class SeaMapScene extends Phaser.Scene {
   private chartOpen = false;
   private stormGfx!: Phaser.GameObjects.Graphics;
   private inStorm = false;
+  private shipGfx!: Phaser.GameObjects.Graphics;
 
   constructor() {
     super('SeaMap');
@@ -86,6 +87,8 @@ export class SeaMapScene extends Phaser.Scene {
 
     this.createFog();
     this.stormGfx = this.add.graphics().setDepth(11);
+    this.shipGfx = this.add.graphics().setDepth(9);
+    this.drawShips();
     while (this.s.storms.length < STORM_COUNT) this.s.storms.push(this.newStorm());
     this.drawStorms();
     this.discoverLandmarksNear(this.s.x, this.s.y, REVEAL_RADIUS, false);
@@ -125,6 +128,7 @@ export class SeaMapScene extends Phaser.Scene {
       const days = step * DAYS_PER_UNIT;
       this.s.day += days;
       this.moveStorms(days);
+      this.drawShips();
       this.plane.setPosition(this.s.x, this.s.y);
       this.drawRoute();
       this.revealAroundPlane();
@@ -293,6 +297,22 @@ export class SeaMapScene extends Phaser.Scene {
         toast(`Discovered ${h.name}! The Survey Office pays $${TOWN_BOUNTY}.`);
         save(this.s);
       }
+    }
+  }
+
+  /** Your cargo ships, steaming along their routes (under the fog, like everything else). */
+  private drawShips() {
+    const g = this.shipGfx.clear();
+    for (const sh of this.s.ships) {
+      const a = HARBORS.find((h) => h.id === sh.from)!;
+      const b = HARBORS.find((h) => h.id === sh.to)!;
+      const t = shipProgress(this.s, sh);
+      const x = a.x + (b.x - a.x) * t;
+      const y = a.y + (b.y - a.y) * t;
+      g.lineStyle(3, 0xfdf6e3, 0.25).lineBetween(a.x, a.y, b.x, b.y);
+      g.fillStyle(0x2c3e50).fillEllipse(x, y, 60, 22);
+      g.fillStyle(0xfdfefe).fillRect(x - 12, y - 8, 22, 12);
+      g.fillStyle(0xc0392b).fillRect(x + 2, y - 18, 7, 12);
     }
   }
 

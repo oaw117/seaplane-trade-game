@@ -298,3 +298,7 @@ export const PILOT_FEE = 500;
 export const PILOT_WAGE = 15; // per day
 export const PILOT_CRATES = 4; // per round trip
 export const MAX_PILOTS = 3;
+
+/** Cargo ships: slow but carry a lot. Bought at a shipyard and run on a fixed route. */
+export const SHIP = { name: 'coastal steamer', cost: 1500, wage: 20, crates: 20, daysPerRoundTrip: 4, maxShips: 3 };
+export const SHIPYARDS = ['halcyon', 'coral'];

@@ -1,5 +1,5 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
-import { CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, FUEL_PRICE, TOWN_SIZES, WORKSHOPS, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
+import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, FUEL_PRICE, TOWN_SIZES, WORKSHOPS, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
   GameState,
@@ -25,6 +25,7 @@ import {
   dismissCrew,
   hireCrew,
   hirePilot,
+  buyShip,
   workshopAt,
   buyWorkshop,
   collectWorkshop,
@@ -298,6 +299,28 @@ function renderPanel() {
         div.innerHTML = `<b>${c.units} ${CONTRACT_LABEL[c.kind]} to ${name(c.to)}</b><br>Pays $${c.pay}. Due by day ${c.deadline}. Takes ${c.units} hold space.`;
         div.append(button('Take the job', () => act(acceptContract(s, c)), cargoCount(s) + c.units > cargoMax(s)));
         body.append(div);
+      }
+      if (SHIPYARDS.includes(h.id) || s.ships.length > 0) {
+        head('Shipping');
+        for (const sh of s.ships) {
+          const g = GOODS.find((x) => x.id === sh.good)!.name;
+          body.append(para(`&bull; The <i>${sh.name}</i> carries ${g.toLowerCase()} from ${name(sh.from)} to ${name(sh.to)}. Earned $${sh.earned}.`));
+        }
+        if (SHIPYARDS.includes(h.id) && s.ships.length < SHIP.maxShips) {
+          let best: { to: string; good: (typeof GOODS)[number]['id']; gain: number } | null = null;
+          for (const g of GOODS) for (const other of HARBORS) {
+            if (other.id === h.id || !s.known.includes(other.id)) continue;
+            const gain = sellPrice(s, other.id, g.id) - buyPrice(s, h.id, g.id);
+            if (!best || gain > best.gain) best = { to: other.id, good: g.id, gain };
+          }
+          body.append(para(`The shipyard sells a ${SHIP.name}: slow, but it hauls ${SHIP.crates} crates per trip on a fixed route. $${SHIP.cost}, crew wages $${SHIP.wage} a day.`, 'muted'));
+          if (best && best.gain > 0) {
+            const b = best;
+            const perDay = Math.round((b.gain * SHIP.crates) / SHIP.daysPerRoundTrip);
+            body.append(para(`Best route from here: ${GOODS.find((x) => x.id === b.good)!.name} to ${name(b.to)}, about $${perDay} a day before wages.`));
+            body.append(button(`Buy a steamer for this route ($${SHIP.cost})`, () => act(buyShip(s, h.id, b.to, b.good)), s.money < SHIP.cost));
+          }
+        }
       }
       head('Survey board');
       const unchartedTowns = HARBORS.filter((x) => !s.known.includes(x.id));

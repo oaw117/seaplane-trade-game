@@ -1,5 +1,6 @@
 // The player's saved progress, plus the rules for trading and fuel.
 import {
+  SHIP,
   CREW,
   PILOT_CRATES,
   PILOT_FEE,
@@ -51,6 +52,7 @@ export interface GameState {
   crew: string[];
   pilots: { from: string; to: string; good: GoodId; earned: number }[];
   lastSettledDay: number;
+  ships: { from: string; to: string; good: GoodId; earned: number; startDay: number; name: string }[];
   activeQuest: string | null;
   doneQuests: string[];
 }
@@ -92,6 +94,7 @@ export function newGame(): GameState {
     crew: [],
     pilots: [],
     lastSettledDay: 1,
+    ships: [],
     activeQuest: null,
     doneQuests: [],
   };
@@ -300,7 +303,25 @@ export function hirePilot(s: GameState, from: string, to: string, good: GoodId):
 }
 
 export const dailyWages = (s: GameState) =>
-  s.crew.reduce((n, id) => n + CREW[id].wage, 0) + s.pilots.length * PILOT_WAGE;
+  s.crew.reduce((n, id) => n + CREW[id].wage, 0) + s.pilots.length * PILOT_WAGE + s.ships.length * SHIP.wage;
+
+const SHIP_NAMES = ['Mary Lou', 'Southern Cross', 'Lucky Star', 'Coral Queen', 'Trade Wind', 'Old Faithful'];
+
+export function buyShip(s: GameState, from: string, to: string, good: GoodId): string | null {
+  if (s.ships.length >= SHIP.maxShips) return 'Your fleet is as big as you can manage.';
+  if (s.money < SHIP.cost) return `You need $${SHIP.cost}.`;
+  s.money -= SHIP.cost;
+  const name = SHIP_NAMES[s.ships.length % SHIP_NAMES.length];
+  s.ships.push({ from, to, good, earned: 0, startDay: s.day, name });
+  return null;
+}
+
+/** Where a ship is right now (0 = at its home port, 1 = at the far end). */
+export function shipProgress(s: GameState, ship: GameState['ships'][number]) {
+  const t = (((s.day - ship.startDay) % SHIP.daysPerRoundTrip) + SHIP.daysPerRoundTrip) % SHIP.daysPerRoundTrip;
+  const half = SHIP.daysPerRoundTrip / 2;
+  return t < half ? t / half : 2 - t / half;
+}
 
 /** Settle wages and pilot profits for the days that have passed. Returns a summary or null. */
 export function settleDays(s: GameState): string | null {
@@ -315,14 +336,20 @@ export function settleDays(s: GameState): string | null {
     p.earned += Math.round(profit);
     income += profit;
   }
+  for (const sh of s.ships) {
+    const profit = ((s.prices[sh.to][sh.good] - s.prices[sh.from][sh.good] * BUY_MARKUP) * SHIP.crates * days) / SHIP.daysPerRoundTrip;
+    sh.earned += Math.round(profit);
+    income += profit;
+  }
   const wages = dailyWages(s) * days;
   s.money += income - wages;
   if (s.money < 0) {
     s.money = 0;
     s.crew = [];
     s.pilots = [];
-    return 'You could not pay wages. Your crew and pilots have left.';
+    s.ships = [];
+    return 'You could not pay wages. Your crew, pilots and ship crews have left.';
   }
   if (wages === 0 && income === 0) return null;
-  return `${days} day${days > 1 ? 's' : ''} passed: pilots earned $${Math.round(income)}, wages cost $${wages}.`;
+  return `${days} day${days > 1 ? 's' : ''} passed: your pilots and ships earned $${Math.round(income)}, wages cost $${wages}.`;
 }

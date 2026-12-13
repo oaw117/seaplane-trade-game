@@ -17,7 +17,7 @@ export interface Good {
 
 export const GOODS: Good[] = [
   { id: 'fish', name: 'Fish' },
-  { id: 'copra', name: 'Copra' },
+  { id: 'copra', name: 'Coconuts' },
   { id: 'pearls', name: 'Pearls' },
   { id: 'supplies', name: 'Supplies' },
 ];
@@ -89,7 +89,7 @@ export const HARBORS: HarborDef[] = [
   {
     id: 'turtle',
     name: 'Turtle Cay',
-    blurb: 'A sleepy coconut island where turtles nest on the beach. Copra is cheap here.',
+    blurb: 'A sleepy coconut island where turtles nest on the beach. Coconuts are cheap here.',
     x: S(1325),
     y: S(1290),
     color: 0x9b59b6,
@@ -181,20 +181,21 @@ export interface LandmarkDef {
   x: number;
   y: number;
   island?: { w: number; h: number }; // land drawn under it, if it stands on its own island
+  hint?: string; // survey board clue for finding it
 }
 
 export const LANDMARKS: LandmarkDef[] = [
-  { id: 'crescent', name: 'Crescent Island', kind: 'region', x: S(330), y: S(1080) },
-  { id: 'westlight', name: 'Western Light', kind: 'lighthouse', x: S(100), y: S(1370) },
-  { id: 'pointlight', name: 'Halcyon Point Light', kind: 'lighthouse', x: S(672), y: S(962) },
-  { id: 'reefchain', name: 'The Reef Chain', kind: 'region', x: S(1110), y: S(1440) },
-  { id: 'ghostreef', name: 'Ghost Reef', kind: 'reef', x: S(1300), y: S(1800) },
-  { id: 'sharktooth', name: 'Shark Tooth Reef', kind: 'reef', x: S(1100), y: S(900) },
-  { id: 'smoking', name: 'Smoking Isle', kind: 'volcano', x: S(1700), y: S(1650), island: { w: S(110), h: S(80) } },
-  { id: 'stepping', name: 'The Stepping Stones', kind: 'region', x: S(1640), y: S(1000) },
-  { id: 'lookout', name: 'Lookout Rock Light', kind: 'lighthouse', x: S(1436), y: S(433) },
-  { id: 'ember', name: 'Mount Ember', kind: 'volcano', x: S(700), y: S(600), island: { w: S(150), h: S(120) } },
-  { id: 'northrocks', name: 'The North Rocks', kind: 'rocks', x: S(1030), y: S(260) },
+  { id: 'crescent', name: 'Crescent Island', kind: 'region', x: S(330), y: S(1080), hint: 'Fly over the middle of Crescent Island to chart it properly.' },
+  { id: 'westlight', name: 'Western Light', kind: 'lighthouse', x: S(100), y: S(1370), hint: 'A lighthouse stands on the western coast of Crescent Island.' },
+  { id: 'pointlight', name: 'Halcyon Point Light', kind: 'lighthouse', x: S(672), y: S(962), hint: 'A light marks the northern tip of Crescent Island.' },
+  { id: 'reefchain', name: 'The Reef Chain', kind: 'region', x: S(1110), y: S(1440), hint: 'A string of small islands runs northeast from Coral Bay.' },
+  { id: 'ghostreef', name: 'Ghost Reef', kind: 'reef', x: S(1300), y: S(1800), hint: 'Shallow water lies far south of the Reef Chain.' },
+  { id: 'sharktooth', name: 'Shark Tooth Reef', kind: 'reef', x: S(1100), y: S(900), hint: 'A dangerous reef sits in open water northeast of Crescent Island.' },
+  { id: 'smoking', name: 'Smoking Isle', kind: 'volcano', x: S(1700), y: S(1650), island: { w: S(110), h: S(80) }, hint: 'Sailors see smoke on the horizon southeast of Turtle Cay.' },
+  { id: 'stepping', name: 'The Stepping Stones', kind: 'region', x: S(1640), y: S(1000), hint: 'Small islands lead north from Turtle Cay toward the pearl atoll.' },
+  { id: 'lookout', name: 'Lookout Rock Light', kind: 'lighthouse', x: S(1436), y: S(433), hint: 'A lighthouse guards the water just northwest of Lantern Atoll.' },
+  { id: 'ember', name: 'Mount Ember', kind: 'volcano', x: S(700), y: S(600), island: { w: S(150), h: S(120) }, hint: 'A volcano rises north of Crescent Island, halfway to the top of the chart.' },
+  { id: 'northrocks', name: 'The North Rocks', kind: 'rocks', x: S(1030), y: S(260), hint: 'Two rocks break the surface along the northern edge of the chart.' },
 ];
 
 export interface QuestDef {
@@ -256,3 +257,6 @@ export const QUESTS: QuestDef[] = [
 ];
 
 export const FIND_RADIUS = 220; // fly this close to a missing ship to spot it
+
+export const TOWN_BOUNTY = 150; // survey office pays this for charting a new town
+export const LANDMARK_BOUNTY = 40; // and this for a landmark

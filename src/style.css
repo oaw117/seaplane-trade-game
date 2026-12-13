@@ -52,3 +52,6 @@ body.in-docks #compass { display: none; }
 .notice button { margin-top: 6px; font-size: 13px; }
 .muted { color: #95a5a6; font-size: 13px; }
 #toast { top: 110px; }
+
+#panel h3 { margin: 12px 0 4px; font-size: 15px; color: #0b3d5c; }
+.late { color: #c0392b; }

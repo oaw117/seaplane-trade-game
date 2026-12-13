@@ -207,7 +207,9 @@ export class DocksScene extends Phaser.Scene {
       .setOrigin(0.5, 1);
 
     const zone = this.add.zone(cx, (top + PIER_Y) / 2 - 40, st.w + 40, st.h + 160).setInteractive({ useHandCursor: true });
-    zone.on('pointerup', () => this.visit(loc));
+    zone.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (p.getDistance() <= TAP_SLOP) this.visit(loc); // a drag along the docks is not a tap
+    });
     zone.on('pointerover', () => sign.setScale(1.08));
     zone.on('pointerout', () => sign.setScale(1));
   }

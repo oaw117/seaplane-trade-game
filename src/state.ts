@@ -32,6 +32,10 @@ export interface GameState {
   revealed: [number, number][]; // points where the fog has been cleared
   condition: number; // plane condition 0-100; worn planes burn more fuel
   landmarks: string[]; // discovered landmark ids
+  day: number; // in-game calendar; flying passes time
+  rep: Record<string, number>; // reputation 0-100 per town
+  contracts: import('./contracts').Contract[];
+  offers: Record<string, { day: number; list: import('./contracts').Contract[] }>;
   activeQuest: string | null;
   doneQuests: string[];
 }
@@ -63,6 +67,10 @@ export function newGame(): GameState {
     revealed: [],
     condition: 100,
     landmarks: [],
+    day: 1,
+    rep: {},
+    contracts: [],
+    offers: {},
     activeQuest: null,
     doneQuests: [],
   };
@@ -87,15 +95,15 @@ export function resetSave() {
 }
 
 export function cargoCount(s: GameState) {
-  return GOODS.reduce((n, g) => n + s.cargo[g.id], 0);
+  return GOODS.reduce((n, g) => n + s.cargo[g.id], 0) + s.contracts.reduce((n, c) => n + c.units, 0);
 }
 
 export function sellPrice(s: GameState, harborId: string, good: GoodId) {
-  return Math.max(1, Math.round(s.prices[harborId][good]));
+  return Math.max(1, Math.round(s.prices[harborId][good] * (1 + (s.rep[harborId] ?? 0) / 1000)));
 }
 
 export function buyPrice(s: GameState, harborId: string, good: GoodId) {
-  return Math.max(1, Math.round(s.prices[harborId][good] * BUY_MARKUP));
+  return Math.max(1, Math.round(s.prices[harborId][good] * BUY_MARKUP * (1 - (s.rep[harborId] ?? 0) / 1000)));
 }
 
 export function buy(s: GameState, harborId: string, good: GoodId): string | null {

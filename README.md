@@ -28,6 +28,8 @@ Then open the address it prints (on your phone too, if it's on the same Wi-Fi).
 - Flying burns fuel. The faint circle shows how far you can go. You can fly past the point of no return to explore, but if you run dry a fishing boat tows you home for a fee.
 - Buy new aircraft (Old Gull, Pelican, Sky Clipper), each with its own top-down map icon, and upgrade your fuel tank and cargo hold. Each hangar sells different things: Port Halcyon fits fuel tanks, Coral Bay sells cargo holds and the Pelican, and far-off Lantern Atoll has the biggest tank and the Sky Clipper. Tavern gossip tells you where to look. Bigger tanks open up Turtle Cay and Lantern Atoll, and eventually remote Far Reef.
 - Read the notice boards for missing ships. Hints only give landmarks, compass headings and the direction the ship was going (north is up). Fly close to the right spot to find it and collect the reward.
+- The harbor master posts delivery jobs (mail, passengers, medicine, machinery) with deadlines. Flying passes the days. Deliver on time to build your standing with each town, which brings better prices and bigger jobs.
+- The Survey Office pays a bounty for every new town and landmark you chart, and the survey board gives clues to what's still out there.
 - Lighthouses, volcanoes and reefs are charted as the fog clears, and the hints use them as reference points.
 - Drag to look around (mouse wheel zooms on PC). Progress saves automatically.
 

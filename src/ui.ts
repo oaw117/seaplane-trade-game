@@ -1,5 +1,6 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
-import { FUEL_PRICE, GOODS, HARBORS, PLANE, QUESTS } from './data';
+import { FUEL_PRICE, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
+import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
   GameState,
   UpgradeKind,
@@ -49,7 +50,7 @@ function nextToast() {
 // ---- top bar ----
 
 export function updateHud(s: GameState) {
-  $('hud-money').textContent = `$${Math.floor(s.money)}`;
+  $('hud-money').textContent = `Day ${Math.floor(s.day)} · $${Math.floor(s.money)}`;
   ($('hud-fuel') as HTMLElement).style.width = `${(s.fuel / fuelMax(s)) * 100}%`;
   $('hud-cargo').textContent = `Hold ${cargoCount(s)}/${cargoMax(s)}`;
   $('hud-condition').textContent = `Plane ${Math.round(s.condition)}%`;
@@ -191,6 +192,37 @@ function renderPanel() {
       break;
     }
     case 'office': {
+      const r = rep(s, h.id);
+      body.append(para(`Your standing in ${h.name}: <b>${repTitle(r)}</b> (${Math.round(r)}/100). Good standing means better prices and bigger jobs.`, 'muted'));
+      const name = (id: string) => HARBORS.find((x) => x.id === id)!.name;
+      const head = (t: string) => {
+        const el = document.createElement('h3');
+        el.textContent = t;
+        body.append(el);
+      };
+      if (s.contracts.length > 0) {
+        head('Your deliveries');
+        for (const c of s.contracts) {
+          const late = Math.floor(s.day) > c.deadline;
+          body.append(para(`${c.units} ${CONTRACT_LABEL[c.kind]} to ${name(c.to)}, $${c.pay}, due day ${c.deadline}${late ? ' <b class="late">(late!)</b>' : ''}`));
+        }
+      }
+      head('Delivery jobs');
+      const offers = offersAt(s, h.id);
+      if (offers.length === 0) body.append(para('No jobs today. New ones are posted each day.', 'muted'));
+      for (const c of offers) {
+        const div = document.createElement('div');
+        div.className = 'notice';
+        div.innerHTML = `<b>${c.units} ${CONTRACT_LABEL[c.kind]} to ${name(c.to)}</b><br>Pays $${c.pay}. Due by day ${c.deadline}. Takes ${c.units} hold space.`;
+        div.append(button('Take the job', () => act(acceptContract(s, c)), cargoCount(s) + c.units > cargoMax(s)));
+        body.append(div);
+      }
+      head('Survey board');
+      const unchartedTowns = HARBORS.filter((x) => !s.known.includes(x.id));
+      const unchartedMarks = LANDMARKS.filter((l) => !s.landmarks.includes(l.id) && l.hint);
+      body.append(para(`The Survey Office pays $${TOWN_BOUNTY} for each new town and $${LANDMARK_BOUNTY} for each landmark you chart. Still uncharted: ${unchartedTowns.length} towns, ${unchartedMarks.length} landmarks.`, 'muted'));
+      for (const l of unchartedMarks.slice(0, 3)) body.append(para(`&bull; ${l.hint}`));
+      head('Missing ships');
       const active = QUESTS.find((q) => q.id === s.activeQuest);
       const offered = QUESTS.filter((q) => q.offeredAt === h.id && !s.doneQuests.includes(q.id) && q.id !== s.activeQuest);
       if (active) {

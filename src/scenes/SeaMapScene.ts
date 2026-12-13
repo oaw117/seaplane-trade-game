@@ -13,12 +13,15 @@ import {
   REVEAL_RADIUS,
   START_REVEAL_RADIUS,
   TOW_FEE,
+  TOWN_BOUNTY,
+  LANDMARK_BOUNTY,
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../data';
 import { GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
 import { toast, updateHud } from '../ui';
 import { DocksData } from './DocksScene';
+import { DAYS_PER_UNIT, deliverContracts } from '../contracts';
 import { createPlaneIcons, planeIconKey } from '../planeIcons';
 
 // Top-down sea chart under fog. Tap a town (or open water) to fly there; the fog clears as you fly.
@@ -101,6 +104,7 @@ export class SeaMapScene extends Phaser.Scene {
       this.s.y += Math.sin(a) * step;
       this.s.fuel = Math.max(0, this.s.fuel - fuelNeeded(this.s, step));
       wear(this.s, step);
+      this.s.day += step * DAYS_PER_UNIT;
       this.plane.setPosition(this.s.x, this.s.y);
       this.drawRoute();
       this.revealAroundPlane();
@@ -205,6 +209,8 @@ export class SeaMapScene extends Phaser.Scene {
   private dock(id: string) {
     this.s.dockedAt = id;
     recoverPrices(this.s);
+    for (const m of deliverContracts(this.s, id)) toast(m);
+    updateHud(this.s);
     this.openHarbor(id);
     this.centerView(true);
   }
@@ -221,6 +227,7 @@ export class SeaMapScene extends Phaser.Scene {
     const nearest = this.nearestKnownHarbor(this.s.x, this.s.y);
     const fee = Math.min(TOW_FEE, Math.floor(this.s.money));
     this.s.money -= fee;
+    this.s.day += 1; // a slow tow
     this.s.x = nearest.x;
     this.s.y = nearest.y;
     this.plane.setPosition(nearest.x, nearest.y);
@@ -245,7 +252,8 @@ export class SeaMapScene extends Phaser.Scene {
       if (Phaser.Math.Distance.Between(this.s.x, this.s.y, h.x, h.y) < DISCOVER_RADIUS) {
         this.s.known.push(h.id);
         this.refreshHarbors();
-        toast(`Discovered ${h.name}!`);
+        this.s.money += TOWN_BOUNTY;
+        toast(`Discovered ${h.name}! The Survey Office pays $${TOWN_BOUNTY}.`);
         save(this.s);
       }
     }
@@ -256,7 +264,10 @@ export class SeaMapScene extends Phaser.Scene {
       if (this.s.landmarks.includes(l.id)) continue;
       if (Phaser.Math.Distance.Between(x, y, l.x, l.y) < radius) {
         this.s.landmarks.push(l.id);
-        if (announce) toast(`Charted ${l.name}.`);
+        if (announce) {
+          this.s.money += LANDMARK_BOUNTY;
+          toast(`Charted ${l.name}. Survey bounty: $${LANDMARK_BOUNTY}.`);
+        }
       }
     }
     for (const l of LANDMARKS) this.landmarkLabels.get(l.id)!.setVisible(this.s.landmarks.includes(l.id));

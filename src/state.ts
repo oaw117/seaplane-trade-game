@@ -8,6 +8,7 @@ import {
   MAX_PILOTS,
   WORKSHOPS,
   MAP_SCALE,
+  MAP_PAD,
   CREW_ENABLED,
   ENGINES,
   OPTICS,
@@ -65,8 +66,14 @@ export interface GameState {
   rumBoost?: string; // "harborId:day" when you bought the tavern a round
   activeQuest: string | null;
   doneQuests: string[];
+  chains: Record<string, number>; // quest chain progress: step index, or steps.length when finished
+  unlockedPaints: string[]; // unique paint jobs won from quest chains
+  specials: string[]; // one-of-a-kind upgrades won from quest chains
+  leads: { id: string; x: number; y: number; real: boolean; kind: 'crate' | 'landmark'; ref?: string; day: number; from: string }[]; // rumored marks on the chart
+  foundDay: Record<string, number>; // when each missing ship was found; the wreck drifts off a few days later
   starterDone: boolean;
   mapScale: number;
+  mapPad: number;
   engineLevel: number;
   opticsLevel: number;
   paint: string;
@@ -80,7 +87,7 @@ export const aircraft = (s: GameState) => AIRCRAFT[s.aircraftLevel];
 
 /** Cruising speed after engine work (capped by what the airframe can take). */
 export function planeSpeed(s: GameState) {
-  return aircraft(s).value * ENGINES[Math.min(s.engineLevel, aircraft(s).maxEngine)].value;
+  return aircraft(s).value * ENGINES[Math.min(s.engineLevel, aircraft(s).maxEngine)].value * (s.specials?.includes('raceprop') ? 1.1 : 1);
 }
 
 /** Multiplier on how far you see through the fog. */
@@ -108,6 +115,8 @@ export function buyGear(s: GameState, kind: 'engine' | 'optics'): string | null 
 
 export function buyPaint(s: GameState, id: string): string | null {
   if (s.paint === id) return 'She already wears those colours.';
+  const def = PAINTS.find((p) => p.id === id);
+  if (def?.unique && !s.unlockedPaints.includes(id)) return 'That paint job has to be earned.';
   if (s.money < PAINT_COST) return `You need $${PAINT_COST}.`;
   s.money -= PAINT_COST;
   s.paint = id;
@@ -152,8 +161,14 @@ export function newGame(): GameState {
     seen: {},
     activeQuest: null,
     doneQuests: [],
+    chains: {},
+    unlockedPaints: [],
+    specials: [],
+    leads: [],
+    foundDay: {},
     starterDone: false,
     mapScale: MAP_SCALE,
+    mapPad: MAP_PAD,
     engineLevel: 0,
     opticsLevel: 0,
     paint: 'red',
@@ -168,15 +183,19 @@ export function load(): GameState {
     if (raw) {
       const s: GameState = { ...newGame(), ...(JSON.parse(raw) as Partial<GameState>) }; // fill in fields added since the save was made
       if (!CREW_ENABLED) s.crew = []; // crew is switched off for now
-      const old = (JSON.parse(raw) as Partial<GameState>).mapScale ?? 2;
-      if (old !== MAP_SCALE) {
+      const parsed = JSON.parse(raw) as Partial<GameState>;
+      const old = parsed.mapScale ?? 2;
+      const oldPad = parsed.mapPad ?? 0;
+      if (old !== MAP_SCALE || oldPad !== MAP_PAD) {
         const k = MAP_SCALE / old;
-        s.x *= k;
-        s.y *= k;
-        s.revealed = s.revealed.map(([x, y]) => [Math.round(x * k), Math.round(y * k)] as [number, number]);
-        s.storms = s.storms.map((st) => ({ ...st, x: st.x * k, y: st.y * k }));
-        s.stormIntel = s.stormIntel.map((m) => ({ ...m, x: m.x * k, y: m.y * k }));
+        const f = (v: number) => (v - oldPad) * k + MAP_PAD;
+        s.x = f(s.x);
+        s.y = f(s.y);
+        s.revealed = s.revealed.map(([x, y]) => [Math.round(f(x)), Math.round(f(y))] as [number, number]);
+        s.storms = s.storms.map((st) => ({ ...st, x: f(st.x), y: f(st.y) }));
+        s.stormIntel = s.stormIntel.map((m) => ({ ...m, x: f(m.x), y: f(m.y) }));
         s.mapScale = MAP_SCALE;
+        s.mapPad = MAP_PAD;
       }
       return s;
     }
@@ -300,9 +319,9 @@ export function recoverPrices(s: GameState) {
   }
 }
 
-/** Fuel to fly a distance. A worn plane burns up to 50% more. */
+/** Fuel to fly a distance. A worn plane burns up to 20% more. */
 export function fuelNeeded(s: GameState, distance: number) {
-  return distance * PLANE.fuelPerUnit * (1 + (100 - s.condition) / 200);
+  return distance * PLANE.fuelPerUnit * (1 + (100 - s.condition) / 500);
 }
 
 export function wear(s: GameState, distance: number) {

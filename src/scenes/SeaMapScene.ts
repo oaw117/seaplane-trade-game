@@ -5,6 +5,7 @@ import {
   CRESCENT,
   DISCOVER_RADIUS,
   FIND_RADIUS,
+  WRECK_DAYS,
   HARBORS,
   HarborDef,
   ISLETS,
@@ -30,6 +31,8 @@ import {
 } from '../data';
 import { logError } from '../errors';
 import { Encounters } from '../encounters';
+import { checkChainVisits, hasSpecial } from '../chains';
+import { pruneLeads } from '../leads';
 import { planeSpeed, fuelMax, sightBonus, paintOf, noteAllPrices, avgPaid, shipProgress, settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
 import { toast, updateHud } from '../ui';
 import { DocksData } from './DocksScene';
@@ -60,7 +63,7 @@ interface Target {
 }
 
 /** Other pilots fly the same aircraft you can buy, kitted out for range, and only hop between towns they can reach. */
-const NPC_RANGE: Record<string, number> = { gull: 2000, pelican: 2750, clipper: 3750 };
+const NPC_RANGE: Record<string, number> = { gull: 2600, pelican: 3575, clipper: 4875 };
 type Traffic = { kind: 'ship' | 'plane'; x: number; y: number; tx: number; ty: number; speed: number; color: number; ac?: string; img?: Phaser.GameObjects.Image; path?: { x: number; y: number }[] };
 
 /** How far you can see weather from the cockpit, in map units. */
@@ -84,6 +87,10 @@ export class SeaMapScene extends Phaser.Scene {
   private chartNotes: Phaser.GameObjects.Text[] = [];
   private chartOpen = false;
   private bingoWarned = false;
+  private bingoStop = false;
+  private leadGfx!: Phaser.GameObjects.Graphics;
+  private leadTexts: Phaser.GameObjects.Text[] = [];
+  private bingoGfx!: Phaser.GameObjects.Graphics;
   private marker!: Phaser.GameObjects.Graphics;
   private eventOpen = false;
   private sinceEvent = 0;
@@ -117,11 +124,15 @@ export class SeaMapScene extends Phaser.Scene {
     for (const h of HARBORS) this.drawHarbor(h);
     this.wrecks = this.add.container(0, 0);
     for (const id of this.s.doneQuests) this.drawWreck(id);
+    this.clearOldWrecks();
 
     this.route = this.add.graphics().setDepth(11);
     this.range = this.add.circle(0, 0, 10).setStrokeStyle(6, 0xfdf6e3, 0.35).setDepth(11);
     createPlaneIcons(this);
     bakePlayerIcons(this, paintOf(this.s));
+    this.bingoGfx = this.add.graphics().setDepth(13);
+    this.leadGfx = this.add.graphics().setDepth(14);
+    this.drawLeads();
     this.plane = this.add.image(this.s.x, this.s.y, playerIconKey(aircraft(this.s).id)).setDepth(12).setScale(0.7);
 
     this.createFog();
@@ -179,6 +190,7 @@ export class SeaMapScene extends Phaser.Scene {
         logError(e);
       }
     }
+    if (this.bingoStop && !this.target) this.drawBingoMarker(this.nearestKnownHarbor(this.s.x, this.s.y));
     if (!this.target || this.chartOpen || this.eventOpen) return;
     const dist = Phaser.Math.Distance.Between(this.s.x, this.s.y, this.target.x, this.target.y);
     const storm = this.stormAt(this.s.x, this.s.y);
@@ -197,7 +209,8 @@ export class SeaMapScene extends Phaser.Scene {
       const ash = this.inPlume(this.s.x, this.s.y);
       if (ash && !this.inAsh) toast('Volcanic ash! It grinds at the engine. Get out of the plume.');
       this.inAsh = ash;
-      wear(this.s, step * (storm ? STORM_WEAR_FACTOR : 1) * (ash ? ASH_WEAR_FACTOR : 1));
+      const glass = hasSpecial(this.s, 'stormglass') ? 0.5 : 1;
+      wear(this.s, step * (storm ? STORM_WEAR_FACTOR * glass : 1) * (ash ? ASH_WEAR_FACTOR * glass : 1));
       const days = step * DAYS_PER_UNIT;
       this.s.day += days;
       this.moveStorms(days);
@@ -213,6 +226,8 @@ export class SeaMapScene extends Phaser.Scene {
       this.checkDiscoveries();
       this.discoverLandmarksNear(this.s.x, this.s.y, this.revealRadius(), true);
       this.checkMissingShip();
+      this.checkChains();
+      this.checkLeads();
       updateHud(this.s);
     }
 
@@ -299,7 +314,6 @@ export class SeaMapScene extends Phaser.Scene {
     if (harbor && need > this.s.fuel) toast(`Bingo fuel! You won't reach ${harbor.name} on what's in the tank.`);
     else if (!harbor && need + this.fuelToNearestHarbor(tx, ty) > this.s.fuel)
       toast("Bingo fuel! From there you won't have enough to reach a town.");
-    this.bingoWarned = false;
     this.target = { x: tx, y: ty, harbor: harbor ?? null };
     this.s.dockedAt = null;
     this.plane.rotation = Phaser.Math.Angle.Between(this.s.x, this.s.y, tx, ty) + Math.PI / 2;
@@ -312,10 +326,38 @@ export class SeaMapScene extends Phaser.Scene {
     const needHome = this.fuelToNearestHarbor(this.s.x, this.s.y);
     const bingo = this.s.fuel <= needHome * 1.1 + 1;
     document.body.classList.toggle('bingo', bingo);
-    if (bingo && !this.bingoWarned && this.target?.harbor?.id !== home.id) {
+    if (!bingo) {
+      this.bingoWarned = false; // refuelled: warn again next time
+      this.bingoStop = false;
+    } else if (!this.bingoWarned && this.target?.harbor?.id !== home.id) {
+      // stop the plane once, so the pilot makes a deliberate choice, and point at the nearest town
       this.bingoWarned = true;
-      toast(`BINGO FUEL! Turn for ${home.name} now or you'll run dry.`);
+      this.bingoStop = true;
+      this.target = null;
+      this.drawRoute();
+      this.updateHeadingReadout();
+      toast(`BINGO FUEL! You've stopped to think. The arrow points to ${home.name}, the nearest town you know. Tap it to head there.`);
     }
+    if (this.target?.harbor?.id === home.id || this.s.dockedAt) this.bingoStop = false;
+    this.drawBingoMarker(home);
+  }
+
+  /** While at bingo fuel: an arrow from the plane toward the nearest known town, and a pulsing ring on it. */
+  private drawBingoMarker(home: HarborDef) {
+    const g = this.bingoGfx;
+    g.clear();
+    if (!this.bingoStop) return;
+    const dp = this.dockPoint(home);
+    const a = Phaser.Math.Angle.Between(this.s.x, this.s.y, dp.x, dp.y);
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+    const r0 = 70, r1 = 150;
+    const ax = (d: number, off = 0) => this.s.x + Math.cos(a + off) * d;
+    const ay = (d: number, off = 0) => this.s.y + Math.sin(a + off) * d;
+    g.lineStyle(8, 0xe74c3c, 0.85).lineBetween(ax(r0), ay(r0), ax(r1 - 20), ay(r1 - 20));
+    g.fillStyle(0xe74c3c, 0.95).fillTriangle(ax(r1 + 18), ay(r1 + 18), ax(r1 - 26, 0.22), ay(r1 - 26, 0.22), ax(r1 - 26, -0.22), ay(r1 - 26, -0.22));
+    g.lineStyle(4, 0xfdf6e3, 0.9).strokeTriangle(ax(r1 + 18), ay(r1 + 18), ax(r1 - 26, 0.22), ay(r1 - 26, 0.22), ax(r1 - 26, -0.22), ay(r1 - 26, -0.22));
+    g.lineStyle(6, 0xe74c3c, 0.4 + 0.5 * pulse).strokeCircle(dp.x, dp.y, 60 + 30 * pulse);
+    g.lineStyle(3, 0xfdf6e3, 0.6).strokeCircle(dp.x, dp.y, 50);
   }
 
   private updateHeadingReadout() {
@@ -370,11 +412,20 @@ export class SeaMapScene extends Phaser.Scene {
     const nearest = this.nearestKnownHarbor(this.s.x, this.s.y);
     const fee = Math.min(TOW_FEE, Math.floor(this.s.money));
     this.s.money -= fee;
-    this.s.day += 1; // a slow tow
+    this.s.day += 2; // a slow tow
+    // the boat crew make you dump half the cargo to lighten the tow, and the tow line scrapes the hull
+    let dumped = 0;
+    for (const g of Object.keys(this.s.cargo) as (keyof GameState['cargo'])[]) {
+      const lose = Math.ceil(this.s.cargo[g] / 2);
+      this.s.cargo[g] -= lose;
+      dumped += lose;
+    }
+    this.s.condition = Math.max(0, this.s.condition - 10);
+    this.bingoStop = false;
     this.s.x = this.dockPoint(nearest).x;
     this.s.y = this.dockPoint(nearest).y;
     this.plane.setPosition(this.s.x, this.s.y);
-    toast(`Out of fuel! A fishing boat tows you to ${nearest.name} for $${fee}.`);
+    toast(`Out of fuel! A fishing boat tows you to ${nearest.name}. It took 2 days and cost $${fee}${dumped ? `, and you had to dump ${dumped} crates overboard` : ''}. The tow line scraped the hull too.`);
     this.dock(nearest.id);
   }
 
@@ -871,6 +922,9 @@ export class SeaMapScene extends Phaser.Scene {
     const day = Math.floor(this.s.day);
     if (day === this.lastWindDay) return;
     this.lastWindDay = day;
+    this.clearOldWrecks();
+    pruneLeads(this.s);
+    this.drawLeads();
     const el = document.getElementById('wind');
     toast(`A new day, and the weather turns. ${el?.textContent ?? ''}.`);
   }
@@ -889,12 +943,46 @@ export class SeaMapScene extends Phaser.Scene {
     for (const l of LANDMARKS) this.landmarkLabels.get(l.id)!.setVisible(this.s.landmarks.includes(l.id));
   }
 
+  private checkChains() {
+    for (const msg of checkChainVisits(this.s, this.s.x, this.s.y)) {
+      toast(msg);
+      save(this.s);
+    }
+  }
+
+  /** Rumored marks: fly close to find out if there was anything there. */
+  private checkLeads() {
+    for (const l of [...this.s.leads]) {
+      if (Phaser.Math.Distance.Between(this.s.x, this.s.y, l.x, l.y) > 240) continue;
+      this.s.leads = this.s.leads.filter((x) => x !== l);
+      if (!l.real) toast('Nothing here but open water. That rumor was a tall tale.');
+      else if (l.kind === 'crate') {
+        this.encounters.spawnCrateAt(l.x, l.y);
+        toast('The rumor was true! A floating crate bobs in the swell. Fly over it to scoop it up.');
+      } else toast('The rumor was true! Something stands out on the horizon.'); // landmark discovery handles the rest
+      this.drawLeads();
+      save(this.s);
+    }
+  }
+
+  private drawLeads() {
+    this.leadGfx.clear();
+    for (const t of this.leadTexts) t.destroy();
+    this.leadTexts = [];
+    for (const l of this.s.leads) {
+      this.leadGfx.lineStyle(10, 0xf4d03f, 0.8).strokeCircle(l.x, l.y, 150);
+      this.leadGfx.lineStyle(5, 0xf4d03f, 0.5).strokeCircle(l.x, l.y, 230);
+      this.leadTexts.push(this.add.text(l.x, l.y, '?', { fontFamily: 'Georgia, serif', fontSize: '170px', color: '#f4d03f', stroke: '#3a2617', strokeThickness: 14 }).setOrigin(0.5).setDepth(14));
+    }
+  }
+
   private checkMissingShip() {
     const q = QUESTS.find((x) => x.id === this.s.activeQuest);
     if (!q) return;
     if (Phaser.Math.Distance.Between(this.s.x, this.s.y, q.x, q.y) < FIND_RADIUS) {
       this.s.activeQuest = null;
       this.s.doneQuests.push(q.id);
+      this.s.foundDay[q.id] = this.s.day;
       this.s.money += q.reward;
       this.drawWreck(q.id);
       toast(`You found ${q.ship}! The crew is safe. Reward: $${q.reward}.`);
@@ -918,6 +1006,7 @@ export class SeaMapScene extends Phaser.Scene {
         bakePlayerIcons(this, paintOf(this.s)); // in case of a new paint job
         this.plane.setTexture(playerIconKey(aircraft(this.s).id)); // in case a new aircraft was bought
         this.updateRange();
+        this.drawLeads(); // the tavern may have told you about somewhere new
         this.range.setVisible(false);
         this.updateHeadingReadout();
         this.cameras.main.resetFX();
@@ -1172,10 +1261,22 @@ export class SeaMapScene extends Phaser.Scene {
 
   private drawWreck(questId: string) {
     const q = QUESTS.find((x) => x.id === questId);
-    if (!q) return;
+    const found = this.s.foundDay[questId];
+    if (!q || found === undefined || this.s.day - found >= WRECK_DAYS) return;
     const hull = this.add.ellipse(q.x, q.y, 70, 26, 0xe67e22).setStrokeStyle(4, 0x2c3e50).setRotation(0.4);
     const mast = this.add.rectangle(q.x, q.y - 22, 5, 40, 0x2c3e50).setRotation(0.4);
-    this.wrecks.add([hull, mast]);
+    const c = this.add.container(0, 0, [hull, mast]).setName(questId);
+    this.wrecks.add(c);
+  }
+
+  /** Found ships are towed home a few days after you find them. */
+  private clearOldWrecks() {
+    for (const c of [...this.wrecks.list] as Phaser.GameObjects.Container[]) {
+      const found = this.s.foundDay[c.name];
+      if (found === undefined || this.s.day - found >= WRECK_DAYS) {
+        this.tweens.add({ targets: c, alpha: 0, duration: 1500, onComplete: () => c.destroy() });
+      }
+    }
   }
 
   private drawHarbor(h: HarborDef) {

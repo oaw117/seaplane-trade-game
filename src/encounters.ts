@@ -53,6 +53,11 @@ export class Encounters {
     updateHud(s);
   }
 
+  /** A crate at a set spot (a rumor that turned out true). */
+  spawnCrateAt(x: number, y: number) {
+    this.things.push({ kind: 'crate', x, y, age: 0, life: 150 });
+  }
+
   private spawnNear(kind: 'crate' | 'flare', heading: number) {
     const s = this.getState();
     // somewhere ahead and off to one side, out on open water
@@ -157,7 +162,7 @@ export class Encounters {
     }
     const lost = taken > 0 ? 0 : Math.floor(s.money * 0.15);
     s.money -= lost;
-    s.condition = Math.max(0, s.condition - 12);
+    s.condition = Math.max(0, s.condition - 8);
     toast(taken > 0 ? `The pirates catch you! They shoot up your wing and take ${taken} crates.` : `The pirates catch you! Your hold is empty, so they take $${lost} instead.`);
     updateHud(s);
   }

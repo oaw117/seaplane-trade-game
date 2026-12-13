@@ -144,3 +144,5 @@ button.danger { background: #fadbd8; color: #922b21; border: 1px solid #e6b0aa; 
 .swatch.current:disabled { opacity: 1; }
 
 #error-log { max-height: 160px; overflow: auto; font-size: 10px; white-space: pre-wrap; background: #fff; border: 1px solid #e8dcc0; padding: 6px; user-select: text; -webkit-user-select: text; }
+#quest hr { border: 0; border-top: 1px solid rgba(44,62,80,0.25); margin: 4px 0; }
+#quest { max-height: 30vh; overflow-y: auto; }

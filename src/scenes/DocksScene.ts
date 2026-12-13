@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { HARBORS } from '../data';
 import { windAngleAt, windFromName } from '../weather';
 import { backdropSvg, buildingSvg, palmSvg, svgUri } from '../docksArt';
+import { planeSideSvg } from '../planeSideArt';
 import { GameState, aircraft, paintOf } from '../state';
 import { LOCATION_NAMES, LocationId, closeLocation, openLocation, toast } from '../ui';
 
@@ -71,6 +72,7 @@ export class DocksScene extends Phaser.Scene {
       queue(`dk-${h.id}-${loc}`, buildingSvg(loc, st.w, st.h, st.wall, st.roof, st.shape, t));
     }
     for (const lean of [1, -1]) queue(`dk-palm-${lean}`, palmSvg(lean));
+    queue(this.sideKey(), planeSideSvg(aircraft(this.d.s).id, paintOf(this.d.s)));
     this.cameras.main.setBackgroundColor(t.skyTop);
     this.load.once('complete', () => this.build(h));
     this.load.start();
@@ -95,7 +97,7 @@ export class DocksScene extends Phaser.Scene {
     this.drawPierProps(gaps);
 
     this.drawVisitorBoat();
-    this.drawPlane(245, PIER_Y + 40);
+    this.drawPlane(205, PIER_Y + 40);
 
     const cam = this.cameras.main;
     cam.setBounds(0, -SKY_EXTRA, this.townRight, H + SKY_EXTRA);
@@ -431,102 +433,29 @@ export class DocksScene extends Phaser.Scene {
   /** Your own aircraft, moored at the end of the pier and rocking gently on the swell. */
   private drawPlane(x: number, y: number) {
     const id = aircraft(this.d.s).id;
-    const g = this.add.graphics();
-    const V = (px: number, py: number) => new Phaser.Math.Vector2(x + px, y + py);
     const pt = paintOf(this.d.s);
-    const RED = pt.body, RED2 = pt.wing, DARKRED = pt.trim, CREAM = 0xfdf6e3, INK = 0x2c3e50, GLASS = 0x85c1e9;
-    // reflection and ripples
-    g.fillStyle(0x000000, 0.2).fillEllipse(x, y + 52, id === 'gull' ? 260 : 340, 20);
-    g.lineStyle(2, 0xffffff, 0.35).strokeEllipse(x, y + 52, id === 'gull' ? 300 : 380, 26);
-
-    const prop = (px: number, py: number, h: number) => {
-      g.fillStyle(0x566573, 0.5).fillEllipse(x + px, y + py, 10, h); // spinning blur
-      g.fillStyle(INK).fillCircle(x + px, y + py, 5);
-    };
-    const radial = (px: number, py: number, w: number, h: number) => {
-      g.fillStyle(INK).fillRoundedRect(x + px - w / 2, y + py - h / 2, w, h, 8);
-      g.fillStyle(0x566573).fillRoundedRect(x + px - w / 2, y + py - h / 2, w * 0.3, h, 4);
-      g.fillStyle(0xffffff, 0.15).fillRect(x + px - w / 2, y + py - h / 2 + 3, w, 4);
-    };
-
-    if (id === 'gull') {
-      // single-engine high-wing float plane
-      g.lineStyle(5, INK);
-      for (const dx of [-55, 35]) g.lineBetween(x + dx, y + 28, x + dx + 12, y - 8);
-      g.lineBetween(x - 55, y + 28, x - 35, y - 8);
-      g.fillStyle(CREAM).fillPoints([V(-110, 30), V(100, 30), V(120, 38), V(95, 46), V(-100, 44)], true);
-      g.fillStyle(0xd5dbdb).fillRect(x - 100, y + 40, 190, 5);
-      g.fillStyle(RED).fillPoints([V(-150, -42), V(-100, -36), V(60, -46), V(110, -38), V(118, -20), V(100, -4), V(-80, -8), V(-150, -26)], true);
-      g.fillStyle(CREAM).fillPoints([V(-130, -26), V(110, -24), V(104, -12), V(-120, -16)], true);
-      g.fillStyle(DARKRED).fillRect(x - 130, y - 28, 240, 3);
-      g.fillStyle(RED).fillPoints([V(-140, -40), V(-176, -100), V(-150, -102), V(-112, -40)], true);
-      g.fillStyle(RED2).fillRoundedRect(x - 182, y - 36, 76, 9, 4);
-      g.fillStyle(GLASS).fillPoints([V(20, -44), V(60, -46), V(76, -30), V(26, -30)], true);
-      g.lineStyle(2, INK, 0.6).lineBetween(x + 44, y - 45, x + 46, y - 30);
-      g.fillStyle(RED2).fillRoundedRect(x - 120, y - 68, 250, 14, 6);
-      g.lineStyle(4, INK).lineBetween(x - 30, y - 54, x - 6, y - 30).lineBetween(x + 60, y - 54, x + 40, y - 34);
-      radial(110, -24, 24, 40);
-      prop(126, -24, 86);
-    } else if (id === 'pelican') {
-      // parasol-wing patrol flying boat: boat hull sits in the water, wing up on a pylon
-      g.fillStyle(CREAM).fillPoints([V(-170, -30), V(110, -36), V(150, -24), V(160, -6), V(140, 22), V(-10, 30), V(-60, 14), V(-170, -10)], true);
-      g.fillStyle(0x1b4f72).fillPoints([V(-60, 14), V(-10, 30), V(140, 22), V(150, 12), V(-40, 10)], true); // dark bottom
-      g.fillStyle(RED).fillRect(x - 160, y - 22, 300, 6);
-      // waist blister
-      g.fillStyle(GLASS).fillEllipse(x - 90, y - 26, 34, 22);
-      g.lineStyle(2, INK, 0.6).strokeEllipse(x - 90, y - 26, 34, 22);
-      // tall fin with rudder line
-      g.fillStyle(RED).fillPoints([V(-150, -28), V(-182, -120), V(-150, -124), V(-108, -32)], true);
-      g.lineStyle(2, DARKRED).lineBetween(x - 166, y - 120, x - 142, y - 30);
-      g.fillStyle(RED2).fillRoundedRect(x - 196, y - 48, 90, 9, 4);
-      // pylon and struts up to the wing
-      g.fillStyle(CREAM).fillPoints([V(-10, -34), V(40, -36), V(30, -96), V(-4, -96)], true);
-      g.lineStyle(4, INK).lineBetween(x - 40, y - 30, x - 10, y - 92).lineBetween(x + 70, y - 34, x + 40, y - 92);
-      // long wing edge-on with engine nacelles on top
-      g.fillStyle(RED2).fillRoundedRect(x - 150, y - 108, 320, 14, 6);
-      g.fillStyle(CREAM).fillRoundedRect(x - 20, y - 126, 86, 20, 9);
-      radial(66, -116, 18, 24);
-      prop(78, -116, 70);
-      // wingtip float hanging down
-      g.lineStyle(4, INK).lineBetween(x + 158, y - 96, x + 150, y + 14).lineBetween(x + 120, y - 96, x + 146, y + 10);
-      g.fillStyle(CREAM).fillPoints([V(126, 12), V(172, 12), V(180, 20), V(166, 28), V(132, 26)], true);
-      g.lineStyle(2, INK, 0.5).strokePoints([V(126, 12), V(172, 12), V(180, 20), V(166, 28), V(132, 26)], true);
-      g.lineStyle(2, 0xffffff, 0.4).strokeEllipse(x + 152, y + 28, 70, 8);
-      // cockpit and bow window
-      g.fillStyle(GLASS).fillPoints([V(70, -38), V(110, -38), V(128, -26), V(76, -26)], true);
-      g.fillStyle(GLASS).fillCircle(x + 146, y - 16, 6);
-    } else {
-      // big four-engine clipper: deep hull, sponsons, broad wing on top
-      g.fillStyle(CREAM).fillPoints([V(-200, -46), V(130, -56), V(175, -40), V(190, -10), V(165, 26), V(0, 34), V(-60, 16), V(-200, -18)], true);
-      g.fillStyle(0x1b4f72).fillPoints([V(-60, 16), V(0, 34), V(165, 26), V(178, 12), V(-40, 10)], true);
-      g.fillStyle(RED).fillRect(x - 190, y - 34, 360, 7);
-      for (let k = 0; k < 7; k++) g.fillStyle(GLASS).fillRoundedRect(x - 120 + k * 32, y - 24, 16, 12, 3);
-      g.fillStyle(CREAM).fillEllipse(x + 30, y + 16, 90, 22); // sponson
-      g.lineStyle(2, INK, 0.5).strokeEllipse(x + 30, y + 16, 90, 22);
-      // triple tail
-      g.fillStyle(RED).fillPoints([V(-180, -44), V(-210, -120), V(-184, -124), V(-140, -48)], true);
-      g.fillStyle(RED2).fillRoundedRect(x - 226, y - 66, 110, 10, 4);
-      g.fillStyle(DARKRED).fillRect(x - 216, y - 96, 8, 40);
-      // wing with two visible engines
-      g.fillStyle(RED2).fillRoundedRect(x - 130, y - 82, 320, 18, 8);
-      g.fillStyle(0x000000, 0.15).fillRect(x - 128, y - 68, 316, 4);
-      radial(80, -74, 26, 30);
-      prop(98, -74, 80);
-      radial(10, -76, 22, 24);
-      prop(26, -76, 60);
-      g.fillStyle(GLASS).fillPoints([V(120, -54), V(156, -50), V(172, -36), V(124, -38)], true);
-    }
-    // mooring line to the pier
-    g.lineStyle(2, 0xd7ccc8).lineBetween(x + 100, y + 30, 330, PIER_Y - 6);
-    // sit her down in the water: the hull (or floats) sink in, and she bobs on the swell
-    g.y = 10;
-    this.tweens.add({ targets: g, y: 16, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    const waterline = y + (id === 'gull' ? 40 : 18);
-    this.waterOver(x, waterline, id === 'gull' ? 250 : 400);
-    // a wavering reflection under the hull
+    const art = planeSideSvg(id, pt);
+    const scale = id === 'gull' ? 0.8 : id === 'pelican' ? 0.72 : 0.66;
+    const waterline = y + 18;
+    // reflection under the hull
     const r = this.add.graphics();
-    r.fillStyle(RED, 0.18).fillEllipse(x - 20, waterline + 34, id === 'gull' ? 220 : 320, 14);
-    r.fillStyle(0xffffff, 0.12).fillEllipse(x - 10, waterline + 50, id === 'gull' ? 180 : 260, 8);
+    r.fillStyle(pt.body, 0.18).fillEllipse(x - 10, waterline + 18, art.width * scale * 0.75, 16);
+    r.fillStyle(0xffffff, 0.12).fillEllipse(x, waterline + 34, art.width * scale * 0.6, 8);
+    const img = this.add.image(x, waterline, this.sideKey()).setScale(scale);
+    // put the drawing's waterline on the sea surface
+    img.setOrigin(0.5, art.waterY / art.height);
+    const baseY = waterline + 4;
+    img.y = baseY;
+    this.tweens.add({ targets: img, y: baseY + 5, duration: 1900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // mooring line to the pier
+    const m = this.add.graphics();
+    const bow = x + art.width * scale * 0.44;
+    m.lineStyle(2, 0xd7ccc8).lineBetween(bow, waterline - 10, bow + 46, PIER_Y + 2);
+    this.waterOver(x, waterline, art.width * scale + 60);
+  }
+
+  private sideKey() {
+    return `side-${aircraft(this.d.s).id}-${paintOf(this.d.s).id}`;
   }
 }
 

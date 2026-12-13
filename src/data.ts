@@ -2,11 +2,14 @@
 // Map layout follows Matthew's sketch (1920x1920), scaled up by MAP_SCALE so oceans feel big.
 // All names are invented placeholders, not real places.
 
-export const MAP_SCALE = 2.5; // was 2; bumped 25% so crossings take longer
+export const MAP_SCALE = 3.25; // was 2, then 2.5; bumped again (+30%) so crossings feel like real voyages
 const S = (v: number) => v * MAP_SCALE;
+/** Open water added around the whole sketch so the outer islands aren't hard against the edge. */
+export const MAP_PAD = 900;
+const P = (v: number) => v * MAP_SCALE + MAP_PAD; // a position on the map (sizes use S)
 
-export const WORLD_WIDTH = S(1920);
-export const WORLD_HEIGHT = S(1920);
+export const WORLD_WIDTH = S(1920) + MAP_PAD * 2;
+export const WORLD_HEIGHT = S(1920) + MAP_PAD * 2;
 
 export type GoodId = 'fish' | 'crabs' | 'coconuts' | 'bananas' | 'pearls' | 'supplies' | 'rum';
 
@@ -27,24 +30,24 @@ export const GOODS: Good[] = [
 
 /** The big crescent island: an outer circle with an offset inner circle cut out of it. */
 export const CRESCENT = {
-  outer: { x: S(520), y: S(1370), r: S(442) },
-  inner: { x: S(735), y: S(1322), r: S(372) },
+  outer: { x: P(520), y: P(1370), r: S(442) },
+  inner: { x: P(735), y: P(1322), r: S(372) },
 };
 
 /** Small islands from the sketch, as ellipses. Towns sit on some of them. */
 export const ISLETS = [
-  { x: S(300), y: S(85), w: S(80), h: S(85) }, // green town's island
-  { x: S(944), y: S(122), w: S(22), h: S(44) },
-  { x: S(1110), y: S(205), w: S(34), h: S(60) },
-  { x: S(1436), y: S(433), w: S(42), h: S(32) },
-  { x: S(1535), y: S(585), w: S(64), h: S(46) }, // yellow town's island
-  { x: S(1523), y: S(886), w: S(76), h: S(34) },
-  { x: S(1518), y: S(1006), w: S(56), h: S(36) },
-  { x: S(1492), y: S(1110), w: S(40), h: S(25) },
-  { x: S(1309), y: S(1303), w: S(54), h: S(26) }, // purple town's island
-  { x: S(1250), y: S(1383), w: S(40), h: S(25) },
-  { x: S(1066), y: S(1491), w: S(56), h: S(22) },
-  { x: S(975), y: S(1553), w: S(52), h: S(20) },
+  { x: P(300), y: P(85), w: S(80), h: S(85) }, // green town's island
+  { x: P(944), y: P(122), w: S(22), h: S(44) },
+  { x: P(1110), y: P(205), w: S(34), h: S(60) },
+  { x: P(1436), y: P(433), w: S(42), h: S(32) },
+  { x: P(1535), y: P(585), w: S(64), h: S(46) }, // yellow town's island
+  { x: P(1523), y: P(886), w: S(76), h: S(34) },
+  { x: P(1518), y: P(1006), w: S(56), h: S(36) },
+  { x: P(1492), y: P(1110), w: S(40), h: S(25) },
+  { x: P(1309), y: P(1303), w: S(54), h: S(26) }, // purple town's island
+  { x: P(1250), y: P(1383), w: S(40), h: S(25) },
+  { x: P(1066), y: P(1491), w: S(56), h: S(22) },
+  { x: P(975), y: P(1553), w: S(52), h: S(20) },
 ];
 
 /** Is this map point on land? (the crescent or any islet) */
@@ -75,8 +78,8 @@ export const HARBORS: HarborDef[] = [
     id: 'halcyon',
     name: 'Port Halcyon',
     blurb: 'The busiest port on Crescent Island, with a seaplane hangar and a crowded market.',
-    x: S(310), // on land, on the inner shore
-    y: S(1415),
+    x: P(310), // on land, on the inner shore
+    y: P(1415),
     color: 0xe74c3c,
     startsKnown: true,
     hangar: { tank: [1, 2] },
@@ -89,8 +92,8 @@ export const HARBORS: HarborDef[] = [
     id: 'coral',
     name: 'Coral Bay',
     blurb: 'A fishing town at the tip of Crescent Island. Boats come in loaded every morning.',
-    x: S(650), // on the southern arm of the crescent
-    y: S(1720),
+    x: P(650), // on the southern arm of the crescent
+    y: P(1720),
     color: 0x3498db,
     startsKnown: true,
     hangar: { hold: [1, 2, 3], aircraft: [1] },
@@ -103,8 +106,8 @@ export const HARBORS: HarborDef[] = [
     id: 'turtle',
     name: 'Turtle Cay',
     blurb: 'A sleepy coconut island where turtles nest on the beach. Coconuts and bananas are cheap here.',
-    x: S(1325),
-    y: S(1290),
+    x: P(1325),
+    y: P(1290),
     color: 0x9b59b6,
     startsKnown: false,
     hangar: {},
@@ -117,8 +120,8 @@ export const HARBORS: HarborDef[] = [
     id: 'lantern',
     name: 'Lantern Atoll',
     blurb: 'A ring of reef around a lagoon, famous for its pearl divers and lantern-lit nights.',
-    x: S(1545),
-    y: S(578),
+    x: P(1545),
+    y: P(578),
     color: 0xf1c40f,
     startsKnown: false,
     hangar: { tank: [3], aircraft: [2] },
@@ -131,8 +134,8 @@ export const HARBORS: HarborDef[] = [
     id: 'farreef',
     name: 'Far Reef',
     blurb: 'A remote settlement at the edge of the charts. They pay a fortune for anything from outside.',
-    x: S(325),
-    y: S(115),
+    x: P(325),
+    y: P(115),
     color: 0x27ae60,
     startsKnown: false,
     hangar: {},
@@ -164,8 +167,8 @@ for (const h of HARBORS) {
 export const PLANE = {
   name: 'Old Gull',
   speed: 200, // world units per second
-  fuelPerUnit: 1 / 27.5, // fuel burned per world unit flown (scaled with the map so the same tanks reach the same towns)
-  wearPerUnit: 1 / 650, // condition lost per world unit flown (a gentle wear in normal flight)
+  fuelPerUnit: 1 / 39, // fuel burned per world unit flown (scaled with the map so the same tanks reach the same towns)
+  wearPerUnit: 1 / 1300, // condition lost per world unit flown (a gentle wear in normal flight)
 };
 
 export interface Upgrade {
@@ -182,12 +185,12 @@ export const AIRCRAFT: (Upgrade & { id: string; blurb: string; slots: number; ma
   { id: 'clipper', name: 'Sky Clipper', value: 330, cost: 3500, slots: 5, maxEngine: 3, maxOptics: 3, blurb: 'A great four-engine flying boat, the queen of the ocean routes. Room for 5 upgrades.' },
 ];
 
-/** Fuel tank sizes. Range = fuel / PLANE.fuelPerUnit (about 22 map units per unit of fuel). */
+/** Fuel tank sizes. Range = fuel / PLANE.fuelPerUnit (39 map units per unit of fuel). */
 export const TANKS: Upgrade[] = [
-  { name: 'Stock tank', value: 50, cost: 0 }, // ~1100 range: the two starting cities
-  { name: 'Long-range tank', value: 75, cost: 250 }, // ~1650: Turtle Cay, then on to Lantern Atoll
-  { name: 'Ferry tank', value: 100, cost: 800 }, // ~2200: direct long routes
-  { name: 'Transoceanic tank', value: 135, cost: 2000 }, // ~2970: Far Reef
+  { name: 'Stock tank', value: 50, cost: 0 }, // ~1950 range: the two starting cities
+  { name: 'Long-range tank', value: 75, cost: 250 }, // ~2900: Turtle Cay, then on to Lantern Atoll
+  { name: 'Ferry tank', value: 100, cost: 800 }, // ~3900: direct long routes
+  { name: 'Transoceanic tank', value: 135, cost: 2000 }, // ~5250: Far Reef
 ];
 
 /** Engine work: a speed multiplier. Doesn't use upgrade slots, but each airframe has a ceiling. */
@@ -207,13 +210,16 @@ export const OPTICS: Upgrade[] = [
 ];
 
 /** Paint schemes for your plane: main colour, wing colour, trim. */
-export const PAINTS: { id: string; name: string; body: number; wing: number; trim: number }[] = [
+export const PAINTS: { id: string; name: string; body: number; wing: number; trim: number; unique?: boolean }[] = [
   { id: 'red', name: 'Harbor red', body: 0xc0392b, wing: 0xe74c3c, trim: 0x922b21 },
   { id: 'blue', name: 'Royal blue', body: 0x1f4e9c, wing: 0x2e86c1, trim: 0x15306b },
   { id: 'green', name: 'Racing green', body: 0x1e6b3a, wing: 0x27ae60, trim: 0x124526 },
   { id: 'yellow', name: 'Sunshine yellow', body: 0xd4a017, wing: 0xf4d03f, trim: 0x9a7209 },
   { id: 'silver', name: 'Polished silver', body: 0x95a5a6, wing: 0xbdc3c7, trim: 0x5d6d7e },
   { id: 'black', name: 'Black and gold', body: 0x1c2833, wing: 0xc9a227, trim: 0x0b0f14 },
+  // unique schemes, only from quest chains
+  { id: 'ace', name: "Ace's racing crimson", body: 0x9b111e, wing: 0xf3e5c0, trim: 0x111111, unique: true },
+  { id: 'abalone', name: 'Abalone pearl', body: 0xe8e4f0, wing: 0x5fb8b0, trim: 0x6c4f8f, unique: true },
 ];
 export const PAINT_COST = 60;
 
@@ -225,15 +231,15 @@ export const HOLDS: Upgrade[] = [
 ];
 
 export const START_MONEY = 100;
-export const FUEL_PRICE = 0.25; // dollars per unit of fuel
-export const REPAIR_PRICE = 0.6; // dollars per point of condition
+export const FUEL_PRICE = 0.16; // dollars per unit of fuel
+export const REPAIR_PRICE = 0.35; // dollars per point of condition
 export const BUY_MARKUP = 1; // one price per good: you buy and sell at the same price (trading moves it)
 export const PRICE_STEP = 0.07; // each crate traded moves the local price by 7%
 export const PRICE_RECOVERY = 0.3; // on each landing, prices close 30% of the gap back to normal
 export const REVEAL_RADIUS = 420; // fog clears this far around the plane
 export const DISCOVER_RADIUS = 420; // fly this close to an unknown town to chart it
 export const START_REVEAL_RADIUS = 380; // fog cleared around the starting cities
-export const TOW_FEE = 60; // what a fishing boat charges to tow you home if you run dry at sea
+export const TOW_FEE = 150; // what a fishing boat charges to tow you home if you run dry at sea
 
 /** Discoverable landmarks: they fill out the chart and are the reference points in quest hints. */
 export type LandmarkKind = 'lighthouse' | 'volcano' | 'reef' | 'rocks' | 'region';
@@ -249,17 +255,17 @@ export interface LandmarkDef {
 }
 
 export const LANDMARKS: LandmarkDef[] = [
-  { id: 'crescent', name: 'Crescent Island', kind: 'region', x: S(330), y: S(1080), hint: 'Fly over the middle of Crescent Island to chart it properly.' },
-  { id: 'westlight', name: 'Western Light', kind: 'lighthouse', x: S(100), y: S(1370), hint: 'A lighthouse stands on the western coast of Crescent Island.' },
-  { id: 'pointlight', name: 'Halcyon Point Light', kind: 'lighthouse', x: S(672), y: S(962), hint: 'A light marks the northern tip of Crescent Island.' },
-  { id: 'reefchain', name: 'The Reef Chain', kind: 'region', x: S(1110), y: S(1440), hint: 'A string of small islands runs northeast from Coral Bay.' },
-  { id: 'ghostreef', name: 'Ghost Reef', kind: 'reef', x: S(1300), y: S(1800), hint: 'Shallow water lies far south of the Reef Chain.' },
-  { id: 'sharktooth', name: 'Shark Tooth Reef', kind: 'reef', x: S(1100), y: S(900), hint: 'A dangerous reef sits in open water northeast of Crescent Island.' },
-  { id: 'smoking', name: 'Smoking Isle', kind: 'volcano', x: S(1700), y: S(1650), island: { w: S(110), h: S(80) }, hint: 'Sailors see smoke on the horizon southeast of Turtle Cay.' },
-  { id: 'stepping', name: 'The Stepping Stones', kind: 'region', x: S(1640), y: S(1000), hint: 'Small islands lead north from Turtle Cay toward the pearl atoll.' },
-  { id: 'lookout', name: 'Lookout Rock Light', kind: 'lighthouse', x: S(1436), y: S(433), hint: 'A lighthouse guards the water just northwest of Lantern Atoll.' },
-  { id: 'ember', name: 'Mount Ember', kind: 'volcano', x: S(700), y: S(600), island: { w: S(150), h: S(120) }, hint: 'A volcano rises north of Crescent Island, halfway to the top of the chart.' },
-  { id: 'northrocks', name: 'The North Rocks', kind: 'rocks', x: S(1030), y: S(260), hint: 'Two rocks break the surface along the northern edge of the chart.' },
+  { id: 'crescent', name: 'Crescent Island', kind: 'region', x: P(330), y: P(1080), hint: 'Fly over the middle of Crescent Island to chart it properly.' },
+  { id: 'westlight', name: 'Western Light', kind: 'lighthouse', x: P(100), y: P(1370), hint: 'A lighthouse stands on the western coast of Crescent Island.' },
+  { id: 'pointlight', name: 'Halcyon Point Light', kind: 'lighthouse', x: P(672), y: P(962), hint: 'A light marks the northern tip of Crescent Island.' },
+  { id: 'reefchain', name: 'The Reef Chain', kind: 'region', x: P(1110), y: P(1440), hint: 'A string of small islands runs northeast from Coral Bay.' },
+  { id: 'ghostreef', name: 'Ghost Reef', kind: 'reef', x: P(1300), y: P(1800), hint: 'Shallow water lies far south of the Reef Chain.' },
+  { id: 'sharktooth', name: 'Shark Tooth Reef', kind: 'reef', x: P(1100), y: P(900), hint: 'A dangerous reef sits in open water northeast of Crescent Island.' },
+  { id: 'smoking', name: 'Smoking Isle', kind: 'volcano', x: P(1700), y: P(1650), island: { w: S(110), h: S(80) }, hint: 'Sailors see smoke on the horizon southeast of Turtle Cay.' },
+  { id: 'stepping', name: 'The Stepping Stones', kind: 'region', x: P(1640), y: P(1000), hint: 'Small islands lead north from Turtle Cay toward the pearl atoll.' },
+  { id: 'lookout', name: 'Lookout Rock Light', kind: 'lighthouse', x: P(1436), y: P(433), hint: 'A lighthouse guards the water just northwest of Lantern Atoll.' },
+  { id: 'ember', name: 'Mount Ember', kind: 'volcano', x: P(700), y: P(600), island: { w: S(150), h: S(120) }, hint: 'A volcano rises north of Crescent Island, halfway to the top of the chart.' },
+  { id: 'northrocks', name: 'The North Rocks', kind: 'rocks', x: P(1030), y: P(260), hint: 'Two rocks break the surface along the northern edge of the chart.' },
 ];
 
 export interface QuestDef {
@@ -278,8 +284,8 @@ export const QUESTS: QuestDef[] = [
     ship: 'the fishing boat Marikit',
     offeredAt: 'halcyon',
     hints: ['Somewhere along the western coast of Crescent Island.', 'Her skipper liked to fish within sight of the Western Light, a little to the north of it.'],
-    x: S(50),
-    y: S(1240),
+    x: P(50),
+    y: P(1240),
     reward: 80,
   },
   {
@@ -287,8 +293,8 @@ export const QUESTS: QuestDef[] = [
     ship: 'the schooner Albatross',
     offeredAt: 'coral',
     hints: ['Last seen leaving Coral Bay heading due east.', 'Fishermen saw wreckage drifting south of the Reef Chain, toward Ghost Reef.'],
-    x: S(1175),
-    y: S(1665),
+    x: P(1175),
+    y: P(1665),
     reward: 120,
   },
   {
@@ -296,8 +302,8 @@ export const QUESTS: QuestDef[] = [
     ship: 'the cargo ketch Dawn Hope',
     offeredAt: 'turtle',
     hints: ['Last seen sailing northwest from Turtle Cay.', 'Her captain meant to give Shark Tooth Reef a wide berth. Look just south of it.'],
-    x: S(1075),
-    y: S(1040),
+    x: P(1075),
+    y: P(1040),
     reward: 200,
   },
   {
@@ -305,8 +311,8 @@ export const QUESTS: QuestDef[] = [
     ship: 'the mail plane Sea Sparrow',
     offeredAt: 'lantern',
     hints: ['Last seen heading due south from Lantern Atoll.', 'Search before you reach the Stepping Stones.'],
-    x: S(1560),
-    y: S(760),
+    x: P(1560),
+    y: P(760),
     reward: 300,
   },
   {
@@ -314,13 +320,14 @@ export const QUESTS: QuestDef[] = [
     ship: 'the flying boat Kestrel',
     offeredAt: 'lantern',
     hints: ['Last radio call: flying due west from the North Rocks, low on fuel.', 'The pilot reported the smoke of Mount Ember off the left wing, well short of the far northwest island.'],
-    x: S(640),
-    y: S(150),
+    x: P(640),
+    y: P(150),
     reward: 600,
   },
 ];
 
-export const FIND_RADIUS = 220; // fly this close to a missing ship to spot it
+export const FIND_RADIUS = 260;
+export const WRECK_DAYS = 3; // a found ship stays on the map this many days, then is towed away // fly this close to a missing ship to spot it
 
 export const TOWN_BOUNTY = 150; // survey office pays this for charting a new town
 export const LANDMARK_BOUNTY = 40; // and this for a landmark
@@ -338,7 +345,7 @@ export const NEED_BONUS = 1.25; // a town pays this much more for what it needs
 
 export const STORM_COUNT = 4;
 export const STORM_SPEED_FACTOR = 0.55; // planes crawl through storms
-export const STORM_WEAR_FACTOR = 4; // and take a beating
+export const STORM_WEAR_FACTOR = 3; // and take a beating
 export const STORM_DRIFT = 300; // map units a storm drifts per day
 
 /** Workshops you can buy. They produce goods every day into storage at that town. */
@@ -377,6 +384,6 @@ export const SHIP = { name: 'coastal steamer', cost: 1500, wage: 20, crates: 20,
 export const SHIPYARDS = ['halcyon', 'coral'];
 
 export const PLUME_LENGTH = 900; // how far volcanic ash streams downwind
-export const ASH_WEAR_FACTOR = 8; // ash wrecks engines fast
+export const ASH_WEAR_FACTOR = 5; // ash wrecks engines fast
 
 export const WIND_STRENGTH = 0.3; // tailwinds speed you up (and save fuel) by up to 30%, headwinds slow you

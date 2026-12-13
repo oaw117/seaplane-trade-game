@@ -1,6 +1,8 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
 import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, TOWN_SIZES, WORKSHOPS, CREW_ENABLED, ENGINES, OPTICS, PAINTS, PAINT_COST, HOLDS, TANKS, STARTER_QUEST, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
 import { weatherRumors, gossipRand } from './weather';
+import { CHAINS, SPECIALS, activeChains, advanceChain, chainStep, handInChain, startChain } from './chains';
+import { tavernLead } from './leads';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
   GameState,
@@ -80,8 +82,11 @@ export function updateHud(s: GameState) {
   $('hud-condition').textContent = `Plane ${Math.round(s.condition)}%`;
   const q = QUESTS.find((x) => x.id === s.activeQuest);
   const bar = $('quest');
-  bar.classList.toggle('hidden', !q);
-  if (q) bar.innerHTML = `<b>Searching for ${q.ship}</b> ($${q.reward} reward)<br>${q.hints.join(' ')}`;
+  const lines: string[] = [];
+  if (q) lines.push(`<b>Searching for ${q.ship}</b> ($${q.reward} reward)<br>${q.hints.join(' ')}`);
+  for (const c of activeChains(s)) lines.push(`<b>${c.name}</b> (${chainStep(s, c.id) + 1}/${c.steps.length}): ${c.steps[chainStep(s, c.id)].text}`);
+  bar.classList.toggle('hidden', lines.length === 0);
+  if (lines.length) bar.innerHTML = lines.join('<hr>');
 }
 
 // ---- dock locations ----
@@ -260,6 +265,11 @@ function renderPanel() {
       if (h.rumor && unknownLeft) body.append(para(`&ldquo;${h.rumor}&rdquo;`, 'rumor'));
       if (h.hangarRumor) body.append(para(`&ldquo;${h.hangarRumor}&rdquo;`, 'rumor'));
       for (const w of weatherRumors(s)) body.append(para(`&ldquo;${w}&rdquo;`, 'rumor'));
+      const lead = tavernLead(s, h.id);
+      if (lead) {
+        body.append(para(`&ldquo;${lead}&rdquo;`, 'rumor'));
+        ctx.onChange?.();
+      }
 
       const h3 = (t: string) => {
         const el = document.createElement('h3');
@@ -354,14 +364,20 @@ function renderPanel() {
       body.append(paintHead);
       const swatches = document.createElement('div');
       swatches.className = 'swatches';
-      for (const pt of PAINTS) {
-        const sw = button(pt.name, () => act(buyPaint(s, pt.id)), s.paint === pt.id || s.money < PAINT_COST);
+      for (const pt of PAINTS.filter((p) => !p.unique || s.unlockedPaints.includes(p.id))) {
+        const sw = button(pt.unique ? `${pt.name} (earned)` : pt.name, () => act(buyPaint(s, pt.id)), s.paint === pt.id || s.money < PAINT_COST);
         sw.className = 'swatch' + (s.paint === pt.id ? ' current' : '');
         sw.style.setProperty('--c1', '#' + pt.body.toString(16).padStart(6, '0'));
         sw.style.setProperty('--c2', '#' + pt.wing.toString(16).padStart(6, '0'));
         swatches.append(sw);
       }
       body.append(swatches);
+      if (s.specials.length > 0) {
+        const sh = document.createElement('h3');
+        sh.textContent = 'One of a kind';
+        body.append(sh);
+        for (const id of s.specials) body.append(para(`<b>${SPECIALS[id].name}</b>: ${SPECIALS[id].perk}`));
+      }
       break;
     }
     case 'office': {
@@ -382,6 +398,33 @@ function renderPanel() {
           if (!err) toast('The distillery share is yours! Collect the rum in the market whenever you pass through.');
           act(err);
         }, s.cargo[q.good] < q.count));
+      }
+      for (const c of CHAINS) {
+        const step = chainStep(s, c.id);
+        if (step >= c.steps.length) continue;
+        if (step < 0) {
+          if (c.offeredAt !== h.id || (c.id === 'ace' && !s.starterDone)) continue;
+          head(c.name);
+          body.append(para(c.pitch));
+          body.append(para(`Reward: a one-of-a-kind upgrade (${SPECIALS[c.reward.special].name}), a paint job you can't buy, and $${c.reward.money}.`, 'muted'));
+          body.append(button('Take it on', () => {
+            startChain(s, c.id);
+            toast(`${c.name}: ${c.steps[0].text}`);
+            act(null);
+          }));
+          continue;
+        }
+        const st = c.steps[step];
+        head(`${c.name} (step ${step + 1} of ${c.steps.length})`);
+        body.append(para(st.text));
+        if (st.kind !== 'visit' && st.town === h.id) {
+          const label = st.kind === 'deliver' ? `Hand over ${st.count} ${st.good} (you have ${s.cargo[st.good]})` : 'Hand it over';
+          body.append(button(label, () => {
+            const err = handInChain(s, c);
+            if (!err) toast(advanceChain(s, c));
+            act(err);
+          }, st.kind === 'deliver' && s.cargo[st.good] < st.count));
+        }
       }
       if (s.contracts.length > 0) {
         head('Your deliveries');

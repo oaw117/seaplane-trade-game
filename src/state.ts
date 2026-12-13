@@ -7,6 +7,10 @@ import {
   PILOT_WAGE,
   MAX_PILOTS,
   WORKSHOPS,
+  ENGINES,
+  OPTICS,
+  PAINTS,
+  PAINT_COST,
   STARTER_QUEST,
   NEED_BONUS,
   TOWN_NEEDS,
@@ -60,6 +64,9 @@ export interface GameState {
   activeQuest: string | null;
   doneQuests: string[];
   starterDone: boolean;
+  engineLevel: number;
+  opticsLevel: number;
+  paint: string;
   stormIntel: { x: number; y: number; r: number; day: number; rumor: boolean }[];
   plumeIntel: Record<string, { a: number; day: number; rumor: boolean }>;
 }
@@ -67,6 +74,42 @@ export interface GameState {
 export const fuelMax = (s: GameState) => TANKS[s.tankLevel].value;
 export const cargoMax = (s: GameState) => HOLDS[s.holdLevel].value + (s.crew?.includes('quartermaster') ? 2 : 0);
 export const aircraft = (s: GameState) => AIRCRAFT[s.aircraftLevel];
+
+/** Cruising speed after engine work (capped by what the airframe can take). */
+export function planeSpeed(s: GameState) {
+  return aircraft(s).value * ENGINES[Math.min(s.engineLevel, aircraft(s).maxEngine)].value;
+}
+
+/** Multiplier on how far you see through the fog. */
+export function sightBonus(s: GameState) {
+  return OPTICS[Math.min(s.opticsLevel, aircraft(s).maxOptics)].value;
+}
+
+export function paintOf(s: GameState) {
+  return PAINTS.find((p) => p.id === s.paint) ?? PAINTS[0];
+}
+
+/** Engine or optics upgrade: no slot needed, but each airframe has a ceiling. */
+export function buyGear(s: GameState, kind: 'engine' | 'optics'): string | null {
+  const list = kind === 'engine' ? ENGINES : OPTICS;
+  const level = kind === 'engine' ? s.engineLevel : s.opticsLevel;
+  const cap = kind === 'engine' ? aircraft(s).maxEngine : aircraft(s).maxOptics;
+  if (level >= cap) return `The ${aircraft(s).name} can't take anything better. A bigger aircraft can.`;
+  const next = list[level + 1];
+  if (s.money < next.cost) return `You need $${next.cost}.`;
+  s.money -= next.cost;
+  if (kind === 'engine') s.engineLevel += 1;
+  else s.opticsLevel += 1;
+  return null;
+}
+
+export function buyPaint(s: GameState, id: string): string | null {
+  if (s.paint === id) return 'She already wears those colours.';
+  if (s.money < PAINT_COST) return `You need $${PAINT_COST}.`;
+  s.money -= PAINT_COST;
+  s.paint = id;
+  return null;
+}
 
 function emptyCargo(): Record<GoodId, number> {
   return Object.fromEntries(GOODS.map((g) => [g.id, 0])) as Record<GoodId, number>;
@@ -107,6 +150,9 @@ export function newGame(): GameState {
     activeQuest: null,
     doneQuests: [],
     starterDone: false,
+    engineLevel: 0,
+    opticsLevel: 0,
+    paint: 'red',
     stormIntel: [],
     plumeIntel: {},
   };

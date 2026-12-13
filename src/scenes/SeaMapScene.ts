@@ -28,13 +28,13 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../data';
-import { noteAllPrices, avgPaid, shipProgress, settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
+import { planeSpeed, sightBonus, paintOf, noteAllPrices, avgPaid, shipProgress, settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
 import { toast, updateHud } from '../ui';
 import { DocksData } from './DocksScene';
 import { windAngleAt } from '../weather';
 import { EVENT_CHECK_EVERY, rollEvent, showEvent } from '../events';
 import { DAYS_PER_UNIT, deliverContracts } from '../contracts';
-import { createPlaneIcons, planeIconKey } from '../planeIcons';
+import { createPlaneIcons, planeIconKey, bakePlayerIcons, playerIconKey } from '../planeIcons';
 import { seaRoute, alongRoute } from '../navigation';
 
 // Top-down sea chart under fog. Tap a town (or open water) to fly there; the fog clears as you fly.
@@ -115,7 +115,8 @@ export class SeaMapScene extends Phaser.Scene {
     this.route = this.add.graphics().setDepth(11);
     this.range = this.add.circle(0, 0, 10).setStrokeStyle(6, 0xfdf6e3, 0.35).setDepth(11);
     createPlaneIcons(this);
-    this.plane = this.add.image(this.s.x, this.s.y, planeIconKey(aircraft(this.s).id)).setDepth(12).setScale(0.7);
+    bakePlayerIcons(this, paintOf(this.s));
+    this.plane = this.add.image(this.s.x, this.s.y, playerIconKey(aircraft(this.s).id)).setDepth(12).setScale(0.7);
 
     this.createFog();
     this.stormGfx = this.add.graphics().setDepth(11);
@@ -166,7 +167,7 @@ export class SeaMapScene extends Phaser.Scene {
     if (storm && !this.inStorm) toast('Into the storm! Rough air slows you down and batters the plane.');
     this.inStorm = !!storm;
     const wind = this.windFactor(Phaser.Math.Angle.Between(this.s.x, this.s.y, this.target.x, this.target.y));
-    const speed = aircraft(this.s).value * (storm ? STORM_SPEED_FACTOR : 1) * wind;
+    const speed = planeSpeed(this.s) * (storm ? STORM_SPEED_FACTOR : 1) * wind;
     const step = Math.min(dist, speed * dt);
 
     if (step > 0) {
@@ -866,7 +867,8 @@ export class SeaMapScene extends Phaser.Scene {
         this.scene.stop('Docks');
         this.scene.wake();
         document.body.classList.remove('in-docks');
-        this.plane.setTexture(planeIconKey(aircraft(this.s).id)); // in case a new aircraft was bought
+        bakePlayerIcons(this, paintOf(this.s)); // in case of a new paint job
+        this.plane.setTexture(playerIconKey(aircraft(this.s).id)); // in case a new aircraft was bought
         this.updateRange();
         this.range.setVisible(false);
         this.updateHeadingReadout();
@@ -949,7 +951,7 @@ export class SeaMapScene extends Phaser.Scene {
   }
 
   private revealRadius() {
-    return REVEAL_RADIUS * (this.s.crew.includes('navigator') ? 1.6 : 1);
+    return REVEAL_RADIUS * (this.s.crew.includes('navigator') ? 1.6 : 1) * sightBonus(this.s);
   }
 
   private revealAroundPlane() {

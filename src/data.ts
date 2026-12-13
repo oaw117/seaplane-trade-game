@@ -176,10 +176,10 @@ export interface Upgrade {
 
 /** Aircraft you can own. value = cruising speed. Each has its own top-down map icon (see planeIcons.ts). */
 /** slots: how many tank and hold upgrades the airframe can carry in total, so range and cargo compete. */
-export const AIRCRAFT: (Upgrade & { id: string; blurb: string; slots: number })[] = [
-  { id: 'gull', name: 'Old Gull', value: 200, cost: 0, slots: 2, blurb: 'A single-engine float plane. Slow, but she always comes home. Room for 2 upgrades.' },
-  { id: 'pelican', name: 'Pelican', value: 260, cost: 1200, slots: 4, blurb: 'A twin-engine patrol flying boat with a proper hull. Much quicker over open water. Room for 4 upgrades.' },
-  { id: 'clipper', name: 'Sky Clipper', value: 330, cost: 3500, slots: 5, blurb: 'A great four-engine flying boat, the queen of the ocean routes. Room for 5 upgrades.' },
+export const AIRCRAFT: (Upgrade & { id: string; blurb: string; slots: number; maxEngine: number; maxOptics: number })[] = [
+  { id: 'gull', name: 'Old Gull', value: 200, cost: 0, slots: 2, maxEngine: 1, maxOptics: 1, blurb: 'A single-engine float plane. Slow, but she always comes home. Room for 2 upgrades.' },
+  { id: 'pelican', name: 'Pelican', value: 260, cost: 1200, slots: 4, maxEngine: 2, maxOptics: 2, blurb: 'A twin-engine patrol flying boat with a proper hull. Much quicker over open water. Room for 4 upgrades.' },
+  { id: 'clipper', name: 'Sky Clipper', value: 330, cost: 3500, slots: 5, maxEngine: 3, maxOptics: 3, blurb: 'A great four-engine flying boat, the queen of the ocean routes. Room for 5 upgrades.' },
 ];
 
 /** Fuel tank sizes. Range = fuel / PLANE.fuelPerUnit (about 22 map units per unit of fuel). */
@@ -189,6 +189,33 @@ export const TANKS: Upgrade[] = [
   { name: 'Ferry tank', value: 100, cost: 800 }, // ~2200: direct long routes
   { name: 'Transoceanic tank', value: 135, cost: 2000 }, // ~2970: Far Reef
 ];
+
+/** Engine work: a speed multiplier. Doesn't use upgrade slots, but each airframe has a ceiling. */
+export const ENGINES: Upgrade[] = [
+  { name: 'Stock engine', value: 1, cost: 0 },
+  { name: 'Tuned engine', value: 1.1, cost: 300 },
+  { name: 'Supercharger', value: 1.2, cost: 900 },
+  { name: 'Racing propellers', value: 1.3, cost: 2000 },
+];
+
+/** Spotting gear: how far the fog clears around you. Also capped by airframe, not slots. */
+export const OPTICS: Upgrade[] = [
+  { name: 'Naked eye', value: 1, cost: 0 },
+  { name: 'Binoculars', value: 1.2, cost: 150 },
+  { name: "Spotter's seat", value: 1.4, cost: 500 },
+  { name: 'Observation blister', value: 1.6, cost: 1200 },
+];
+
+/** Paint schemes for your plane: main colour, wing colour, trim. */
+export const PAINTS: { id: string; name: string; body: number; wing: number; trim: number }[] = [
+  { id: 'red', name: 'Harbor red', body: 0xc0392b, wing: 0xe74c3c, trim: 0x922b21 },
+  { id: 'blue', name: 'Royal blue', body: 0x1f4e9c, wing: 0x2e86c1, trim: 0x15306b },
+  { id: 'green', name: 'Racing green', body: 0x1e6b3a, wing: 0x27ae60, trim: 0x124526 },
+  { id: 'yellow', name: 'Sunshine yellow', body: 0xd4a017, wing: 0xf4d03f, trim: 0x9a7209 },
+  { id: 'silver', name: 'Polished silver', body: 0x95a5a6, wing: 0xbdc3c7, trim: 0x5d6d7e },
+  { id: 'black', name: 'Black and gold', body: 0x1c2833, wing: 0xc9a227, trim: 0x0b0f14 },
+];
+export const PAINT_COST = 60;
 
 export const HOLDS: Upgrade[] = [
   { name: 'Small hold', value: 4, cost: 0 },

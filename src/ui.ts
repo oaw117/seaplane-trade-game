@@ -1,5 +1,5 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
-import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, TOWN_SIZES, WORKSHOPS, HOLDS, TANKS, STARTER_QUEST, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
+import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, TOWN_SIZES, WORKSHOPS, ENGINES, OPTICS, PAINTS, PAINT_COST, HOLDS, TANKS, STARTER_QUEST, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
 import { weatherRumors, gossipRand } from './weather';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
@@ -35,6 +35,10 @@ import {
   noteAllPrices,
   buyWorkshop,
   collectWorkshop,
+  planeSpeed,
+  sightBonus,
+  buyGear,
+  buyPaint,
   slotsUsed,
   slotsFree,
   removeUpgrade,
@@ -328,6 +332,36 @@ function renderPanel() {
         const list = kind === 'tank' ? TANKS : HOLDS;
         body.append(button(`Take out the ${list[lvl].name} (+$${Math.floor(list[lvl].cost / 2)})`, () => act(removeUpgrade(s, kind)), false, 'link'));
       }
+
+      // engine and spotting gear: no slots, capped by airframe
+      const gearHead = document.createElement('h3');
+      gearHead.textContent = 'Engine and spotting gear';
+      body.append(gearHead);
+      body.append(para(`These don't use slots, but the ${plane.name} can only take so much: engine up to level ${plane.maxEngine}, spotting up to level ${plane.maxOptics}.`, 'muted'));
+      for (const [kind, list, level, cap, what] of [
+        ['engine', ENGINES, s.engineLevel, plane.maxEngine, `speed ${Math.round(planeSpeed(s))}`],
+        ['optics', OPTICS, s.opticsLevel, plane.maxOptics, `sight ${Math.round(sightBonus(s) * 100)}%`],
+      ] as const) {
+        body.append(para(`${list[Math.min(level, cap)].name} (${what})`));
+        if (level >= list.length - 1) body.append(button('Fully upgraded', () => {}, true));
+        else if (level >= cap) body.append(para(`The ${plane.name} can't fit the ${list[level + 1].name}. A bigger aircraft can.`, 'muted'));
+        else body.append(button(`Fit ${list[level + 1].name} ($${list[level + 1].cost})`, () => act(buyGear(s, kind)), s.money < list[level + 1].cost));
+      }
+
+      // paint shop
+      const paintHead = document.createElement('h3');
+      paintHead.textContent = `Paint shop ($${PAINT_COST} a coat)`;
+      body.append(paintHead);
+      const swatches = document.createElement('div');
+      swatches.className = 'swatches';
+      for (const pt of PAINTS) {
+        const sw = button(pt.name, () => act(buyPaint(s, pt.id)), s.paint === pt.id || s.money < PAINT_COST);
+        sw.className = 'swatch' + (s.paint === pt.id ? ' current' : '');
+        sw.style.setProperty('--c1', '#' + pt.body.toString(16).padStart(6, '0'));
+        sw.style.setProperty('--c2', '#' + pt.wing.toString(16).padStart(6, '0'));
+        swatches.append(sw);
+      }
+      body.append(swatches);
       break;
     }
     case 'office': {

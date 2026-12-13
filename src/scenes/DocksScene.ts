@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { HARBORS } from '../data';
 import { windAngleAt, windFromName } from '../weather';
 import { backdropSvg, buildingSvg, palmSvg, svgUri } from '../docksArt';
-import { GameState, aircraft } from '../state';
+import { GameState, aircraft, paintOf } from '../state';
 import { LOCATION_NAMES, LocationId, closeLocation, openLocation, toast } from '../ui';
 
 // Side view of a town's docks. Tap a building to visit it. Placeholder shapes until real art arrives.
@@ -280,7 +280,8 @@ export class DocksScene extends Phaser.Scene {
     const id = aircraft(this.d.s).id;
     const g = this.add.graphics();
     const V = (px: number, py: number) => new Phaser.Math.Vector2(x + px, y + py);
-    const RED = 0xc0392b, RED2 = 0xe74c3c, DARKRED = 0x922b21, CREAM = 0xfdf6e3, INK = 0x2c3e50, GLASS = 0x85c1e9;
+    const pt = paintOf(this.d.s);
+    const RED = pt.body, RED2 = pt.wing, DARKRED = pt.trim, CREAM = 0xfdf6e3, INK = 0x2c3e50, GLASS = 0x85c1e9;
     // reflection and ripples
     g.fillStyle(0x000000, 0.2).fillEllipse(x, y + 52, id === 'gull' ? 260 : 340, 20);
     g.lineStyle(2, 0xffffff, 0.35).strokeEllipse(x, y + 52, id === 'gull' ? 300 : 380, 26);

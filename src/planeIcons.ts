@@ -4,12 +4,27 @@ import Phaser from 'phaser';
 // Every icon points nose-up; the map rotates it to face the direction of travel.
 
 const HULL = 0xfdfefe;
-const TRIM = 0xc0392b;
-const WING = 0xe74c3c;
+let TRIM = 0xc0392b;
+let WING = 0xe74c3c;
 const DARK = 0x2c3e50;
 const GLASS = 0x85c1e9;
 
 export const planeIconKey = (aircraftId: string) => `plane-${aircraftId}`;
+
+/** Bake your own plane's icons in your paint scheme, under their own texture keys. */
+export function bakePlayerIcons(scene: Phaser.Scene, paint: { body: number; wing: number }) {
+  const keep = [TRIM, WING];
+  TRIM = paint.body;
+  WING = paint.wing;
+  for (const [id, w, h, fn] of [['gull', 130, 120, drawGull], ['pelican', 236, 160, drawPelican], ['clipper', 240, 190, drawClipper]] as const) {
+    const key = playerIconKey(id);
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+    bake(scene, id, w, h, fn, key);
+  }
+  [TRIM, WING] = keep;
+}
+
+export const playerIconKey = (aircraftId: string) => `plane-me-${aircraftId}`;
 
 export function createPlaneIcons(scene: Phaser.Scene) {
   if (scene.textures.exists(planeIconKey('gull'))) return;
@@ -18,7 +33,7 @@ export function createPlaneIcons(scene: Phaser.Scene) {
   bake(scene, 'clipper', 240, 190, drawClipper);
 }
 
-function bake(scene: Phaser.Scene, id: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics, cx: number, cy: number) => void) {
+function bake(scene: Phaser.Scene, id: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics, cx: number, cy: number) => void, key = planeIconKey(id)) {
   const g = scene.make.graphics({}, false);
   // soft shadow on the water, offset down-right
   g.fillStyle(0x000000, 0.18);
@@ -26,7 +41,7 @@ function bake(scene: Phaser.Scene, id: string, w: number, h: number, draw: (g: P
   draw(g, w / 2, h / 2);
   // sunlight from the top-left: a soft sheen across everything
   g.fillStyle(0xffffff, 0.12).fillEllipse(w / 2 - w * 0.12, h / 2 - h * 0.12, w * 0.55, h * 0.3);
-  g.generateTexture(planeIconKey(id), w + 12, h + 12);
+  g.generateTexture(key, w + 12, h + 12);
   g.destroy();
 }
 

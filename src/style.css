@@ -136,3 +136,9 @@ body.in-docks #btn-settings { bottom: 76px; }
 #settings p { margin: 8px 0 0; font-size: 14px; }
 button.danger { background: #fadbd8; color: #922b21; border: 1px solid #e6b0aa; }
 #delete-confirm button.danger { background: #c0392b; color: #fff; }
+
+.swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.swatch { font-size: 12px; padding: 30px 4px 6px; background: linear-gradient(180deg, var(--c1) 0 45%, var(--c2) 45% 62%, #fdf6e3 62%); border: 2px solid #c9a227; }
+.swatch.current { outline: 3px solid #0b3d5c; }
+.swatch:disabled { opacity: .5; }
+.swatch.current:disabled { opacity: 1; }

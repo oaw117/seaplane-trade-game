@@ -1,5 +1,6 @@
 // The player's saved progress, plus the rules for trading and fuel.
 import {
+  WORKSHOPS,
   NEED_BONUS,
   TOWN_NEEDS,
   PLANE,
@@ -41,6 +42,7 @@ export interface GameState {
   growth: Record<string, { stage: number; delivered: number }>;
   growthNews?: string; // set when a town just grew, so the UI can celebrate
   storms: { x: number; y: number; r: number; dx: number; dy: number }[];
+  workshops: Record<string, { stored: number; lastDay: number }>;
   activeQuest: string | null;
   doneQuests: string[];
 }
@@ -78,6 +80,7 @@ export function newGame(): GameState {
     offers: {},
     growth: {},
     storms: [],
+    workshops: {},
     activeQuest: null,
     doneQuests: [],
   };
@@ -227,5 +230,38 @@ export function buyUpgrade(s: GameState, kind: UpgradeKind, harborLevels: number
     s.aircraftLevel += 1;
     s.condition = 100; // a new aircraft arrives in perfect shape
   }
+  return null;
+}
+
+/** Bring a workshop's storage up to date with the calendar and return it, or null if you don't own one here. */
+export function workshopAt(s: GameState, harborId: string) {
+  const w = s.workshops[harborId];
+  const def = WORKSHOPS[harborId];
+  if (!w || !def) return null;
+  const today = Math.floor(s.day);
+  if (today > w.lastDay) {
+    w.stored = Math.min(def.cap, w.stored + (today - w.lastDay) * def.perDay);
+    w.lastDay = today;
+  }
+  return { ...def, state: w };
+}
+
+export function buyWorkshop(s: GameState, harborId: string): string | null {
+  const def = WORKSHOPS[harborId];
+  if (!def || s.workshops[harborId]) return 'Nothing for sale here.';
+  if (s.money < def.cost) return `You need $${def.cost}.`;
+  s.money -= def.cost;
+  s.workshops[harborId] = { stored: 0, lastDay: Math.floor(s.day) };
+  return null;
+}
+
+export function collectWorkshop(s: GameState, harborId: string): string | null {
+  const w = workshopAt(s, harborId);
+  if (!w || w.state.stored <= 0) return 'Nothing to collect yet.';
+  const room = cargoMax(s) - cargoCount(s);
+  if (room <= 0) return 'The hold is full.';
+  const n = Math.min(room, w.state.stored);
+  w.state.stored -= n;
+  s.cargo[w.good] += n;
   return null;
 }

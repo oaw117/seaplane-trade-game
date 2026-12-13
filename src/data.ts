@@ -276,3 +276,12 @@ export const STORM_COUNT = 4;
 export const STORM_SPEED_FACTOR = 0.55; // planes crawl through storms
 export const STORM_WEAR_FACTOR = 4; // and take a beating
 export const STORM_DRIFT = 300; // map units a storm drifts per day
+
+/** Workshops you can buy. They produce goods every day into storage at that town. */
+export const WORKSHOPS: Record<string, { name: string; good: GoodId; perDay: number; cost: number; cap: number }> = {
+  halcyon: { name: 'Fish smokehouse', good: 'fish', perDay: 3, cost: 400, cap: 24 },
+  coral: { name: 'Fishing fleet', good: 'fish', perDay: 4, cost: 600, cap: 30 },
+  turtle: { name: 'Coconut grove', good: 'copra', perDay: 4, cost: 500, cap: 30 },
+  lantern: { name: 'Pearl beds', good: 'pearls', perDay: 1, cost: 1500, cap: 10 },
+  farreef: { name: 'Pearl diving camp', good: 'pearls', perDay: 2, cost: 2500, cap: 12 },
+};

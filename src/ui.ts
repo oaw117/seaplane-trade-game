@@ -1,5 +1,5 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
-import { FUEL_PRICE, TOWN_SIZES, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
+import { FUEL_PRICE, TOWN_SIZES, WORKSHOPS, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
   GameState,
@@ -21,6 +21,9 @@ import {
   sellPrice,
   townGrowth,
   townNeed,
+  workshopAt,
+  buyWorkshop,
+  collectWorkshop,
 } from './state';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -164,6 +167,22 @@ function renderPanel() {
       table.append(tbody);
       body.append(table);
       body.append(para('Green prices are below normal here, red are above. Selling lowers the price.', 'muted'));
+
+      const def = WORKSHOPS[h.id];
+      if (def) {
+        const head = document.createElement('h3');
+        head.textContent = def.name;
+        body.append(head);
+        const goodName = GOODS.find((g) => g.id === def.good)!.name;
+        const w = workshopAt(s, h.id);
+        if (w) {
+          body.append(para(`Yours! It makes ${def.perDay} ${goodName.toLowerCase()} a day and stores up to ${def.cap}. Waiting for you: <b>${w.state.stored}</b>.`));
+          body.append(button('Load into the hold', () => act(collectWorkshop(s, h.id)), w.state.stored <= 0 || cargoCount(s) >= cargoMax(s)));
+        } else {
+          body.append(para(`For sale: makes ${def.perDay} ${goodName.toLowerCase()} a day, free for you to collect whenever you visit.`));
+          body.append(button(`Buy it ($${def.cost})`, () => act(buyWorkshop(s, h.id)), s.money < def.cost));
+        }
+      }
       break;
     }
     case 'fuel': {

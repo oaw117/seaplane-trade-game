@@ -31,6 +31,7 @@ Then open the address it prints (on your phone too, if it's on the same Wi-Fi).
 - Read the notice boards for missing ships. Hints only give landmarks, compass headings and the direction the ship was going (north is up). Fly close to the right spot to find it and collect the reward.
 - The harbor master posts delivery jobs (mail, passengers, medicine, machinery) with deadlines. Flying passes the days. Deliver on time to build your standing with each town, which brings better prices and bigger jobs.
 - Each town needs a particular good and pays extra for it. Bring enough and the town grows (village, town, busy port, island capital), bringing more jobs and standing.
+- Buy a workshop (smokehouse, fishing fleet, coconut grove, pearl beds) from a town's market. It produces goods every day for you to collect when you visit.
 - The Survey Office pays a bounty for every new town and landmark you chart, and the survey board gives clues to what's still out there.
 - Lighthouses, volcanoes and reefs are charted as the fog clears, and the hints use them as reference points.
 - Drag to look around (mouse wheel zooms on PC). Progress saves automatically.

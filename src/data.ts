@@ -260,3 +260,14 @@ export const FIND_RADIUS = 220; // fly this close to a missing ship to spot it
 
 export const TOWN_BOUNTY = 150; // survey office pays this for charting a new town
 export const LANDMARK_BOUNTY = 40; // and this for a landmark
+
+/** What each town needs to grow, one entry per growth stage: [good, crates needed]. */
+export const TOWN_NEEDS: Record<string, [GoodId, number][]> = {
+  halcyon: [['fish', 15], ['pearls', 10], ['supplies', 30]],
+  coral: [['supplies', 15], ['copra', 20], ['pearls', 12]],
+  turtle: [['supplies', 10], ['fish', 20], ['supplies', 30]],
+  lantern: [['supplies', 12], ['copra', 20], ['fish', 30]],
+  farreef: [['supplies', 10], ['fish', 20], ['pearls', 10]],
+};
+export const TOWN_SIZES = ['Village', 'Town', 'Busy port', 'Island capital'];
+export const NEED_BONUS = 1.25; // a town pays this much more for what it needs

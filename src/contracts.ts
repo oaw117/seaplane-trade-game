@@ -52,7 +52,8 @@ export function offersAt(s: GameState, harborId: string): Contract[] {
   if (cached && cached.day === day) return cached.list;
   const dests = HARBORS.filter((h) => h.id !== harborId && s.known.includes(h.id));
   const list: Contract[] = [];
-  const count = dests.length === 0 ? 0 : 2 + (rep(s, harborId) >= 50 ? 1 : 0);
+  const stage = s.growth[harborId]?.stage ?? 0;
+  const count = dests.length === 0 ? 0 : 2 + (rep(s, harborId) >= 50 ? 1 : 0) + (stage >= 2 ? 1 : 0);
   for (let i = 0; i < count; i++) {
     const to = dests[Math.floor(Math.random() * dests.length)].id;
     const kind = KINDS[Math.floor(Math.random() * KINDS.length)];

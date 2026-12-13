@@ -1,5 +1,7 @@
 // The player's saved progress, plus the rules for trading and fuel.
 import {
+  NEED_BONUS,
+  TOWN_NEEDS,
   PLANE,
   REPAIR_PRICE,
   BUY_MARKUP,
@@ -36,6 +38,8 @@ export interface GameState {
   rep: Record<string, number>; // reputation 0-100 per town
   contracts: import('./contracts').Contract[];
   offers: Record<string, { day: number; list: import('./contracts').Contract[] }>;
+  growth: Record<string, { stage: number; delivered: number }>;
+  growthNews?: string; // set when a town just grew, so the UI can celebrate
   activeQuest: string | null;
   doneQuests: string[];
 }
@@ -71,6 +75,7 @@ export function newGame(): GameState {
     rep: {},
     contracts: [],
     offers: {},
+    growth: {},
     activeQuest: null,
     doneQuests: [],
   };
@@ -98,8 +103,20 @@ export function cargoCount(s: GameState) {
   return GOODS.reduce((n, g) => n + s.cargo[g.id], 0) + s.contracts.reduce((n, c) => n + c.units, 0);
 }
 
+export function townGrowth(s: GameState, harborId: string) {
+  return s.growth[harborId] ?? { stage: 0, delivered: 0 };
+}
+
+/** The good this town needs right now and how many crates it takes to grow, or null if fully grown. */
+export function townNeed(s: GameState, harborId: string) {
+  const g = townGrowth(s, harborId);
+  const need = TOWN_NEEDS[harborId]?.[g.stage];
+  return need ? { good: need[0], target: need[1], delivered: g.delivered } : null;
+}
+
 export function sellPrice(s: GameState, harborId: string, good: GoodId) {
-  return Math.max(1, Math.round(s.prices[harborId][good] * (1 + (s.rep[harborId] ?? 0) / 1000)));
+  const needed = townNeed(s, harborId)?.good === good ? NEED_BONUS : 1;
+  return Math.max(1, Math.round(s.prices[harborId][good] * needed * (1 + (s.rep[harborId] ?? 0) / 1000)));
 }
 
 export function buyPrice(s: GameState, harborId: string, good: GoodId) {
@@ -120,6 +137,18 @@ export function sell(s: GameState, harborId: string, good: GoodId): string | nul
   if (s.cargo[good] <= 0) return 'You have none to sell.';
   s.money += sellPrice(s, harborId, good);
   s.cargo[good] -= 1;
+  const need = townNeed(s, harborId);
+  if (need && need.good === good) {
+    const g = townGrowth(s, harborId);
+    g.delivered += 1;
+    if (g.delivered >= need.target) {
+      g.stage += 1;
+      g.delivered = 0;
+      s.rep[harborId] = Math.min(100, (s.rep[harborId] ?? 0) + 10);
+      s.growthNews = harborId;
+    }
+    s.growth[harborId] = g;
+  }
   s.prices[harborId][good] *= 1 - PRICE_STEP; // demand is being met, so the price drops
   return null;
 }

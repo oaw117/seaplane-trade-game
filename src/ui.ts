@@ -1,5 +1,5 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
-import { FUEL_PRICE, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
+import { FUEL_PRICE, TOWN_SIZES, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
   GameState,
@@ -19,6 +19,8 @@ import {
   repairCost,
   sell,
   sellPrice,
+  townGrowth,
+  townNeed,
 } from './state';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -97,6 +99,12 @@ export function closeLocation() {
 
 function act(err: string | null) {
   if (err) toast(err);
+  const s = current?.ctx.s;
+  if (s?.growthNews) {
+    const town = HARBORS.find((x) => x.id === s.growthNews)!;
+    toast(`${town.name} has grown into a ${TOWN_SIZES[townGrowth(s, town.id).stage]}! Your standing there rises.`);
+    s.growthNews = undefined;
+  }
   current?.ctx.onChange();
   renderPanel();
 }
@@ -126,6 +134,16 @@ function renderPanel() {
 
   switch (loc) {
     case 'market': {
+      const need = townNeed(s, h.id);
+      const size = TOWN_SIZES[townGrowth(s, h.id).stage];
+      const needName = need ? GOODS.find((g) => g.id === need.good)!.name : '';
+      body.append(
+        para(
+          need
+            ? `${h.name} is a <b>${size}</b>. It badly needs <b>${needName}</b> and pays extra for it. Bring ${need.target - need.delivered} more crates and the town will grow.`
+            : `${h.name} has grown into an <b>${size}</b>. Thanks to you!`,
+        ),
+      );
       body.append(para(`Hold: ${cargoCount(s)} of ${cargoMax(s)} crates.`, 'muted'));
       const table = document.createElement('table');
       table.innerHTML = '<thead><tr><th>Goods</th><th>Buy</th><th>Sell</th><th>Held</th><th></th></tr></thead>';

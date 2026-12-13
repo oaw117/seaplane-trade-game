@@ -1006,10 +1006,31 @@ export class SeaMapScene extends Phaser.Scene {
 
   /** Lagoon, sand and jungle layers for an island outline. */
   private paintIsland(g: Phaser.GameObjects.Graphics, pts: Phaser.Math.Vector2[]) {
-    g.lineStyle(150, 0x48c9b0, 0.18).strokePoints(pts, true); // outer shallows
+    g.lineStyle(190, 0x48c9b0, 0.1).strokePoints(pts, true); // reef edge
+    g.lineStyle(150, 0x48c9b0, 0.16).strokePoints(pts, true); // outer shallows
     g.lineStyle(80, 0x76d7c4, 0.35).strokePoints(pts, true); // lagoon
+    // coral heads scattered through the shallows
+    const rnd = new Phaser.Math.RandomDataGenerator([`${pts[0].x},${pts[0].y}`]);
+    for (let k = 0; k < pts.length; k += 2) {
+      const p = pts[k], q = pts[(k + 1) % pts.length];
+      const nx = -(q.y - p.y), ny = q.x - p.x;
+      const l = Math.hypot(nx, ny) || 1;
+      const off = 45 + rnd.frac() * 40;
+      for (const side of [1, -1]) {
+        const cx = p.x + (nx / l) * off * side, cy = p.y + (ny / l) * off * side;
+        if (rnd.frac() < 0.5) g.fillStyle(rnd.pick([0x1abc9c, 0x16a085, 0xe8a87c]), 0.45).fillCircle(cx, cy, 4 + rnd.frac() * 7);
+      }
+    }
+    // white surf line just off the beach
+    g.lineStyle(4, 0xffffff, 0.55).strokePoints(pts.map((p, k) => {
+      const q = pts[(k + 1) % pts.length];
+      const nx = -(q.y - p.y), ny = q.x - p.x, l = Math.hypot(nx, ny) || 1;
+      return new Phaser.Math.Vector2(p.x - (nx / l) * 22, p.y - (ny / l) * 22);
+    }), true);
     g.lineStyle(26, 0xfdebd0, 1).strokePoints(pts, true); // surf and beach
+    g.lineStyle(10, 0xe6c99a, 0.9).strokePoints(pts, true); // wet sand
     g.fillStyle(0xf5deb3).fillPoints(pts, true);
+    g.lineStyle(2, 0xb7955f, 0.6).strokePoints(pts, true); // tide line
   }
 
   private ellipsePoints(x: number, y: number, w: number, h: number, n = 40) {
@@ -1030,8 +1051,20 @@ export class SeaMapScene extends Phaser.Scene {
       const y = box.y + rnd.frac() * box.h;
       if (!inside(x, y)) continue;
       const r = rnd.between(18, 46);
+      g.fillStyle(0x0b3d2e, 0.25).fillCircle(x + r * 0.25, y + r * 0.3, r); // shadow on the ground
       g.fillStyle(greens[i % greens.length], 0.95).fillCircle(x, y, r);
+      g.fillStyle(0x145a32, 0.35).fillCircle(x + r * 0.2, y + r * 0.2, r * 0.75); // shaded side
       g.fillStyle(0x58d68d, 0.5).fillCircle(x - r * 0.3, y - r * 0.3, r * 0.45); // sunlit side
+      if (i % 7 === 0) {
+        // a palm crown seen from above
+        g.lineStyle(4, 0x1e8449, 0.95);
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + i;
+          g.lineBetween(x + r + 10, y, x + r + 10 + Math.cos(a) * 20, y + Math.sin(a) * 20);
+        }
+        g.fillStyle(0x6e4b2a).fillCircle(x + r + 10, y, 3);
+      }
+      if (i % 11 === 0) g.fillStyle(0x95a5a6, 0.9).fillEllipse(x - r - 8, y + 6, 14, 9).fillStyle(0xbdc3c7).fillEllipse(x - r - 10, y + 4, 8, 5); // a rock
     }
   }
 

@@ -81,14 +81,17 @@ export class DocksScene extends Phaser.Scene {
     const order: LocationId[] = ['fuel', 'repairs', 'market', 'tavern', 'office'];
     if (Object.values(h.hangar).some((levels) => levels && levels.length > 0)) order.push('hangar');
     let x = 470;
+    const gaps: number[] = [];
     for (const loc of order) {
       const st = STYLES[loc];
       this.drawBuilding(loc, x + st.w / 2, st);
       x += st.w + 50;
+      gaps.push(x - 25);
       if (loc === 'market' || loc === 'office') this.drawPalm(x - 25, PIER_Y, loc === 'office' ? -1 : 1);
     }
     this.drawPalm(Math.min(W - 80, x + 40), PIER_Y, -1);
     this.townRight = Math.min(W, x + 160);
+    this.drawPierProps(gaps);
 
     this.drawVisitorBoat();
     this.drawPlane(245, PIER_Y + 40);
@@ -268,6 +271,47 @@ export class DocksScene extends Phaser.Scene {
     });
     zone.on('pointerover', () => sign.setScale(1.08));
     zone.on('pointerout', () => sign.setScale(1));
+  }
+
+  /** Little things that make a pier feel used: rope rail, lamps, crates, barrels and a gull or two. */
+  private drawPierProps(gaps: number[]) {
+    const g = this.add.graphics();
+    const O = 0x3a2617;
+    const deck = PIER_Y - 14;
+    // rope railing along the front of the pier
+    for (let x = 340; x < this.townRight - 20; x += 110) {
+      g.fillStyle(0x5d4037).fillRect(x + 4, deck - 2, 10, 30).lineStyle(2, O).strokeRect(x + 4, deck - 2, 10, 30);
+      if (x + 110 < this.townRight - 20) {
+        const pts: Phaser.Math.Vector2[] = [];
+        for (let u = 0; u <= 1.001; u += 0.1) pts.push(new Phaser.Math.Vector2(x + 9 + u * 110, deck + 4 + Math.sin(Math.PI * u) * 10));
+        g.lineStyle(3, 0xd7ccc8).strokePoints(pts);
+        g.lineStyle(1, O, 0.5).strokePoints(pts);
+      }
+    }
+    gaps.forEach((gx, k) => {
+      if (k % 2 === 0) {
+        // lamp post
+        g.fillStyle(0x2c3e50).fillRect(gx - 3, deck - 150, 6, 150);
+        g.fillStyle(0xf9e79f, 0.25).fillCircle(gx, deck - 160, 22);
+        g.fillStyle(0xf5b041).fillRoundedRect(gx - 9, deck - 172, 18, 22, 4).lineStyle(2, O).strokeRoundedRect(gx - 9, deck - 172, 18, 22, 4);
+        g.fillStyle(0x2c3e50).fillTriangle(gx - 12, deck - 172, gx + 12, deck - 172, gx, deck - 184);
+      } else {
+        // crates and a barrel
+        g.fillStyle(0xa1785a).fillRect(gx - 22, deck - 34, 30, 30).lineStyle(2, O).strokeRect(gx - 22, deck - 34, 30, 30);
+        g.lineStyle(1.5, O, 0.6).lineBetween(gx - 22, deck - 34, gx + 8, deck - 4).lineBetween(gx + 8, deck - 34, gx - 22, deck - 4);
+        g.fillStyle(0xbf9270).fillRect(gx - 14, deck - 58, 24, 24).lineStyle(2, O).strokeRect(gx - 14, deck - 58, 24, 24);
+        g.fillStyle(0x7b3f1d).fillRoundedRect(gx + 10, deck - 36, 22, 32, 6).lineStyle(2, O).strokeRoundedRect(gx + 10, deck - 36, 22, 32, 6);
+        g.lineStyle(2, O, 0.6).lineBetween(gx + 10, deck - 26, gx + 32, deck - 26).lineBetween(gx + 10, deck - 14, gx + 32, deck - 14);
+      }
+    });
+    // a gull resting on a post
+    for (const px of [560, 1110]) {
+      if (px > this.townRight) continue;
+      g.fillStyle(0xfdfefe).fillEllipse(px + 9, deck - 10, 22, 12).lineStyle(1.5, O).strokeEllipse(px + 9, deck - 10, 22, 12);
+      g.fillStyle(0xfdfefe).fillCircle(px + 18, deck - 18, 6).lineStyle(1.5, O).strokeCircle(px + 18, deck - 18, 6);
+      g.fillStyle(0xf39c12).fillTriangle(px + 23, deck - 19, px + 31, deck - 17, px + 23, deck - 15);
+      g.fillStyle(0x7f8c8d).fillEllipse(px + 5, deck - 12, 12, 6);
+    }
   }
 
   private drawPalm(x: number, groundY: number, lean = 1) {

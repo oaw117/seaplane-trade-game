@@ -55,6 +55,7 @@ export class DocksScene extends Phaser.Scene {
 
   init(data: DocksData) {
     this.d = data;
+    this.leaving = false;
   }
 
   create() {
@@ -207,7 +208,11 @@ export class DocksScene extends Phaser.Scene {
     cam.centerOn(Math.min(0 + viewW / 2, this.townRight - viewW / 2), centerY);
   }
 
+  private leaving = false;
+
   private leave() {
+    if (this.leaving) return; // a double tap on Take off shouldn't leave twice
+    this.leaving = true;
     for (const a of this.arrows) a.remove();
     this.arrows = [];
     closeLocation();

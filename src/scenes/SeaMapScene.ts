@@ -28,7 +28,8 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../data';
-import { planeSpeed, sightBonus, paintOf, noteAllPrices, avgPaid, shipProgress, settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
+import { logError } from '../errors';
+import { planeSpeed, fuelMax, sightBonus, paintOf, noteAllPrices, avgPaid, shipProgress, settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
 import { toast, updateHud } from '../ui';
 import { DocksData } from './DocksScene';
 import { windAngleAt } from '../weather';
@@ -166,7 +167,15 @@ export class SeaMapScene extends Phaser.Scene {
     const now = performance.now();
     const dt = Math.min(0.1, Math.max(0, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
-    if (!this.eventOpen) this.ambient(dt);
+    this.selfHeal();
+    // scenery problems must never stop the plane from flying
+    if (!this.eventOpen) {
+      try {
+        this.ambient(dt);
+      } catch (e) {
+        logError(e);
+      }
+    }
     if (!this.target || this.chartOpen || this.eventOpen) return;
     const dist = Phaser.Math.Distance.Between(this.s.x, this.s.y, this.target.x, this.target.y);
     const storm = this.stormAt(this.s.x, this.s.y);
@@ -274,7 +283,11 @@ export class SeaMapScene extends Phaser.Scene {
       this.openHarbor(harbor.id);
       return;
     }
-    if (this.s.fuel <= 0) return;
+    if (this.s.fuel < 0.5) {
+      toast(this.s.dockedAt ? 'Your tank is empty! Tap the town and fill up at the fuel dock before you fly.' : 'Your tank is empty and you can\'t fly. Wait for a tow.');
+      if (!this.s.dockedAt) this.towHome();
+      return;
+    }
 
     // fly to the tapped point (or the town) and stop there
     const tx = harbor ? this.dockPoint(harbor).x : wx;
@@ -365,6 +378,25 @@ export class SeaMapScene extends Phaser.Scene {
   /** Where a seaplane ties up at a town: on the water at the end of its pier. */
   private dockPoint(h: { id: string; x: number; y: number }) {
     return this.dockPoints.get(h.id) ?? { x: h.x, y: h.y };
+  }
+
+  /** Undo any stuck state that would stop taps from flying the plane. */
+  private selfHeal() {
+    // an event flag left on with no event on screen
+    if (this.eventOpen && document.getElementById('event')?.classList.contains('hidden')) this.eventOpen = false;
+    // chart flag on but the chart isn't showing
+    if (this.chartOpen && !document.body.classList.contains('chart-open')) this.chartOpen = false;
+    // a broken position (not a number) puts you back at the nearest pier
+    if (!Number.isFinite(this.s.x) || !Number.isFinite(this.s.y)) {
+      const h = HARBORS.find((x) => x.id === (this.s.dockedAt ?? 'halcyon')) ?? HARBORS[0];
+      const dp = this.dockPoint(h);
+      this.s.x = dp.x;
+      this.s.y = dp.y;
+      this.target = null;
+      logError(new Error('position was not a number; reset to the pier'));
+    }
+    if (this.target && (!Number.isFinite(this.target.x) || !Number.isFinite(this.target.y))) this.target = null;
+    if (!Number.isFinite(this.s.fuel)) this.s.fuel = fuelMax(this.s);
   }
 
   /** Testing helper from the settings menu. */
@@ -892,7 +924,7 @@ export class SeaMapScene extends Phaser.Scene {
         this.updateHeadingReadout();
         this.cameras.main.resetFX();
         this.cameras.main.fadeIn(300);
-        toast('Tap a town or open water to fly there.');
+        toast(this.s.fuel < 0.5 ? 'Your tank is empty! Tap the town and fill up at the fuel dock first.' : 'Tap a town or open water to fly there.');
       },
       onChart: () => {
         this.scene.stop('Docks');

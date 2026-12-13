@@ -142,3 +142,5 @@ button.danger { background: #fadbd8; color: #922b21; border: 1px solid #e6b0aa; 
 .swatch.current { outline: 3px solid #0b3d5c; }
 .swatch:disabled { opacity: .5; }
 .swatch.current:disabled { opacity: 1; }
+
+#error-log { max-height: 160px; overflow: auto; font-size: 10px; white-space: pre-wrap; background: #fff; border: 1px solid #e8dcc0; padding: 6px; user-select: text; -webkit-user-select: text; }

@@ -1,3 +1,4 @@
+import { errorLog } from './errors';
 import { wipeSave } from './state';
 import Phaser from 'phaser';
 import { SeaMapScene } from './scenes/SeaMapScene';
@@ -51,4 +52,11 @@ document.getElementById('btn-delete-yes')!.addEventListener('click', () => {
   wipeSave();
   localStorage.removeItem('seaplane-guide-seen');
   location.reload();
+});
+
+document.getElementById('btn-error-log')!.addEventListener('click', () => {
+  const pre = document.getElementById('error-log')!;
+  const log = errorLog();
+  pre.textContent = log.length ? log.join('\n') : 'No errors recorded.';
+  pre.classList.toggle('hidden');
 });

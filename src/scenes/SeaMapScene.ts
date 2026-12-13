@@ -356,6 +356,14 @@ export class SeaMapScene extends Phaser.Scene {
     return this.dockPoints.get(h.id) ?? { x: h.x, y: h.y };
   }
 
+  /** Testing helper from the settings menu. */
+  addMoney(n: number) {
+    this.s.money += n;
+    updateHud(this.s);
+    save(this.s);
+    toast(`Added $${n} for testing.`);
+  }
+
   private nearestKnownHarbor(x: number, y: number) {
     return HARBORS.filter((h) => this.s.known.includes(h.id)).reduce((best, h) =>
       Phaser.Math.Distance.Between(x, y, h.x, h.y) < Phaser.Math.Distance.Between(x, y, best.x, best.y) ? h : best,

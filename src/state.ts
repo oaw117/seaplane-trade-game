@@ -122,11 +122,20 @@ export function load(): GameState {
   return newGame();
 }
 
+let wiped = false;
+
 export function save(s: GameState) {
+  if (wiped) return; // the save was just deleted: don't write it back
   localStorage.setItem(SAVE_KEY, JSON.stringify(s));
 }
 
 export function resetSave() {
+  localStorage.removeItem(SAVE_KEY);
+}
+
+/** Delete the save for good, before a page reload. */
+export function wipeSave() {
+  wiped = true;
   localStorage.removeItem(SAVE_KEY);
 }
 

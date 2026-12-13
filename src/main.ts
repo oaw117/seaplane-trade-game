@@ -1,3 +1,4 @@
+import { wipeSave } from './state';
 import Phaser from 'phaser';
 import { SeaMapScene } from './scenes/SeaMapScene';
 import { DocksScene } from './scenes/DocksScene';
@@ -31,3 +32,23 @@ if (!localStorage.getItem('seaplane-guide-seen')) {
   localStorage.setItem('seaplane-guide-seen', '1');
   guide.classList.remove('hidden');
 }
+
+// Settings: a testing money button and deleting the save.
+const settings = document.getElementById('settings')!;
+const confirmBox = document.getElementById('delete-confirm')!;
+document.getElementById('btn-settings')!.addEventListener('click', () => {
+  confirmBox.classList.add('hidden');
+  settings.classList.remove('hidden');
+});
+document.getElementById('btn-settings-close')!.addEventListener('click', () => settings.classList.add('hidden'));
+document.getElementById('btn-test-money')!.addEventListener('click', () => {
+  const sea = (window as unknown as { game: Phaser.Game }).game.scene.getScene('SeaMap') as unknown as { addMoney: (n: number) => void };
+  sea.addMoney(10000);
+});
+document.getElementById('btn-delete-save')!.addEventListener('click', () => confirmBox.classList.remove('hidden'));
+document.getElementById('btn-delete-no')!.addEventListener('click', () => confirmBox.classList.add('hidden'));
+document.getElementById('btn-delete-yes')!.addEventListener('click', () => {
+  wipeSave();
+  localStorage.removeItem('seaplane-guide-seen');
+  location.reload();
+});

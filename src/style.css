@@ -125,3 +125,14 @@ button.primary { background: linear-gradient(180deg, #d0453a, #a93226); }
 #chart-popup tr.rumor td { font-style: italic; color: #7f6a3a; }
 #chart-popup p { margin: 6px 0 0; }
 #chart-popup .muted { color: #95a5a6; font-size: 11px; }
+
+#btn-settings { position: fixed; right: 60px; bottom: 14px; z-index: 3; width: 40px; height: 40px; border-radius: 50%; font-size: 20px; padding: 0; }
+body.in-docks #btn-settings { bottom: 76px; }
+#settings { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, 92vw); z-index: 6;
+  background: linear-gradient(180deg, #fdf6e3, #f6ead0); color: #2c3e50; border: 2px solid #c9a227; border-radius: 14px; padding: 16px 18px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+#settings h2 { margin: 0 0 6px; color: #0b3d5c; font-variant: small-caps; letter-spacing: 1px; }
+#settings h3 { margin: 12px 0 4px; font-size: 14px; color: #7b241c; font-variant: small-caps; }
+#settings button { display: block; width: 100%; margin-top: 6px; }
+#settings p { margin: 8px 0 0; font-size: 14px; }
+button.danger { background: #fadbd8; color: #922b21; border: 1px solid #e6b0aa; }
+#delete-confirm button.danger { background: #c0392b; color: #fff; }

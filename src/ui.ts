@@ -425,11 +425,6 @@ function renderPanel() {
         body.append(div);
       }
       if (!active && offered.length === 0) body.append(para('No missing ships reported here right now.', 'muted'));
-      const reset = button('Start a new game', () => {
-        if (window.confirm('Start over? Your current progress will be lost.')) ctx.onReset();
-      });
-      reset.className = 'link';
-      body.append(reset);
       break;
     }
   }

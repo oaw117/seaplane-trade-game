@@ -41,6 +41,7 @@ export class DocksScene extends Phaser.Scene {
   private d!: DocksData;
   private dragStart: { x: number; scrollX: number } | null = null;
   private dragging = false;
+  private downAt = { x: 0, y: 0 };
 
   constructor() {
     super('Docks');
@@ -81,6 +82,7 @@ export class DocksScene extends Phaser.Scene {
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       this.dragStart = { x: p.x, scrollX: cam.scrollX };
+      this.downAt = { x: p.x, y: p.y };
       this.dragging = false;
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
@@ -208,7 +210,8 @@ export class DocksScene extends Phaser.Scene {
 
     const zone = this.add.zone(cx, (top + PIER_Y) / 2 - 40, st.w + 40, st.h + 160).setInteractive({ useHandCursor: true });
     zone.on('pointerup', (p: Phaser.Input.Pointer) => {
-      if (p.getDistance() <= TAP_SLOP) this.visit(loc); // a drag along the docks is not a tap
+      // a drag along the docks is not a tap
+      if (Math.hypot(p.x - this.downAt.x, p.y - this.downAt.y) <= TAP_SLOP) this.visit(loc);
     });
     zone.on('pointerover', () => sign.setScale(1.08));
     zone.on('pointerout', () => sign.setScale(1));

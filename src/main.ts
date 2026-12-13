@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { SeaMapScene } from './scenes/SeaMapScene';
 import { DocksScene } from './scenes/DocksScene';
 
-new Phaser.Game({
+(window as unknown as { game: Phaser.Game }).game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   backgroundColor: '#0d2a3d',

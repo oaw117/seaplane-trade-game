@@ -22,7 +22,7 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../data';
-import { GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
+import { settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
 import { toast, updateHud } from '../ui';
 import { DocksData } from './DocksScene';
 import { DAYS_PER_UNIT, deliverContracts } from '../contracts';
@@ -129,7 +129,7 @@ export class SeaMapScene extends Phaser.Scene {
       this.drawRoute();
       this.revealAroundPlane();
       this.checkDiscoveries();
-      this.discoverLandmarksNear(this.s.x, this.s.y, REVEAL_RADIUS, true);
+      this.discoverLandmarksNear(this.s.x, this.s.y, this.revealRadius(), true);
       this.checkMissingShip();
       updateHud(this.s);
     }
@@ -246,6 +246,8 @@ export class SeaMapScene extends Phaser.Scene {
     this.s.dockedAt = id;
     recoverPrices(this.s);
     for (const m of deliverContracts(this.s, id)) toast(m);
+    const settled = settleDays(this.s);
+    if (settled) toast(settled);
     updateHud(this.s);
     this.openHarbor(id);
   }
@@ -432,7 +434,7 @@ export class SeaMapScene extends Phaser.Scene {
 
     // starting cities are always visible
     for (const h of HARBORS.filter((x) => x.startsKnown)) this.eraseFog(h.x, h.y, START_REVEAL_RADIUS);
-    for (const [x, y] of this.s.revealed) this.eraseFog(x, y, REVEAL_RADIUS);
+    for (const [x, y] of this.s.revealed) this.eraseFog(x, y, this.revealRadius());
     this.eraseFog(this.s.x, this.s.y, REVEAL_RADIUS);
     this.fog.render(); // Phaser 4 batches texture drawing until render() is called
   }
@@ -443,8 +445,12 @@ export class SeaMapScene extends Phaser.Scene {
     this.fog.erase(this.brush, x / FOG_RES, y / FOG_RES);
   }
 
+  private revealRadius() {
+    return REVEAL_RADIUS * (this.s.crew.includes('navigator') ? 1.6 : 1);
+  }
+
   private revealAroundPlane() {
-    this.eraseFog(this.s.x, this.s.y, REVEAL_RADIUS);
+    this.eraseFog(this.s.x, this.s.y, this.revealRadius());
     const last = this.s.revealed[this.s.revealed.length - 1];
     if (!last || Phaser.Math.Distance.Between(last[0], last[1], this.s.x, this.s.y) > REVEAL_STEP) {
       this.s.revealed.push([Math.round(this.s.x), Math.round(this.s.y)]);

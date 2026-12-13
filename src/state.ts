@@ -1,5 +1,10 @@
 // The player's saved progress, plus the rules for trading and fuel.
 import {
+  CREW,
+  PILOT_CRATES,
+  PILOT_FEE,
+  PILOT_WAGE,
+  MAX_PILOTS,
   WORKSHOPS,
   NEED_BONUS,
   TOWN_NEEDS,
@@ -43,12 +48,15 @@ export interface GameState {
   growthNews?: string; // set when a town just grew, so the UI can celebrate
   storms: { x: number; y: number; r: number; dx: number; dy: number }[];
   workshops: Record<string, { stored: number; lastDay: number }>;
+  crew: string[];
+  pilots: { from: string; to: string; good: GoodId; earned: number }[];
+  lastSettledDay: number;
   activeQuest: string | null;
   doneQuests: string[];
 }
 
 export const fuelMax = (s: GameState) => TANKS[s.tankLevel].value;
-export const cargoMax = (s: GameState) => HOLDS[s.holdLevel].value;
+export const cargoMax = (s: GameState) => HOLDS[s.holdLevel].value + (s.crew?.includes('quartermaster') ? 2 : 0);
 export const aircraft = (s: GameState) => AIRCRAFT[s.aircraftLevel];
 
 function emptyCargo(): Record<GoodId, number> {
@@ -81,6 +89,9 @@ export function newGame(): GameState {
     growth: {},
     storms: [],
     workshops: {},
+    crew: [],
+    pilots: [],
+    lastSettledDay: 1,
     activeQuest: null,
     doneQuests: [],
   };
@@ -189,7 +200,8 @@ export function fuelNeeded(s: GameState, distance: number) {
 }
 
 export function wear(s: GameState, distance: number) {
-  s.condition = Math.max(0, s.condition - distance * PLANE.wearPerUnit);
+  const mechanic = s.crew.includes('mechanic') ? 0.5 : 1;
+  s.condition = Math.max(0, s.condition - distance * PLANE.wearPerUnit * mechanic);
 }
 
 export function repairCost(s: GameState) {
@@ -264,4 +276,53 @@ export function collectWorkshop(s: GameState, harborId: string): string | null {
   w.state.stored -= n;
   s.cargo[w.good] += n;
   return null;
+}
+
+export function hireCrew(s: GameState, id: string): string | null {
+  const c = CREW[id];
+  if (s.crew.includes(id)) return 'Already on your crew.';
+  if (s.money < c.fee) return `You need $${c.fee}.`;
+  s.money -= c.fee;
+  s.crew.push(id);
+  return null;
+}
+
+export function dismissCrew(s: GameState, id: string) {
+  s.crew = s.crew.filter((x) => x !== id);
+}
+
+export function hirePilot(s: GameState, from: string, to: string, good: GoodId): string | null {
+  if (s.pilots.length >= MAX_PILOTS) return 'You cannot manage more pilots.';
+  if (s.money < PILOT_FEE) return `You need $${PILOT_FEE}.`;
+  s.money -= PILOT_FEE;
+  s.pilots.push({ from, to, good, earned: 0 });
+  return null;
+}
+
+export const dailyWages = (s: GameState) =>
+  s.crew.reduce((n, id) => n + CREW[id].wage, 0) + s.pilots.length * PILOT_WAGE;
+
+/** Settle wages and pilot profits for the days that have passed. Returns a summary or null. */
+export function settleDays(s: GameState): string | null {
+  const today = Math.floor(s.day);
+  const days = today - s.lastSettledDay;
+  if (days <= 0) return null;
+  s.lastSettledDay = today;
+  let income = 0;
+  for (const p of s.pilots) {
+    // a round trip takes a pilot about two days, so they make half a delivery per day
+    const profit = ((s.prices[p.to][p.good] - s.prices[p.from][p.good] * BUY_MARKUP) * PILOT_CRATES * days) / 2;
+    p.earned += Math.round(profit);
+    income += profit;
+  }
+  const wages = dailyWages(s) * days;
+  s.money += income - wages;
+  if (s.money < 0) {
+    s.money = 0;
+    s.crew = [];
+    s.pilots = [];
+    return 'You could not pay wages. Your crew and pilots have left.';
+  }
+  if (wages === 0 && income === 0) return null;
+  return `${days} day${days > 1 ? 's' : ''} passed: pilots earned $${Math.round(income)}, wages cost $${wages}.`;
 }

@@ -285,3 +285,16 @@ export const WORKSHOPS: Record<string, { name: string; good: GoodId; perDay: num
   lantern: { name: 'Pearl beds', good: 'pearls', perDay: 1, cost: 1500, cap: 10 },
   farreef: { name: 'Pearl diving camp', good: 'pearls', perDay: 2, cost: 2500, cap: 12 },
 };
+
+/** Crew you can hire at the tavern. Each costs a signing fee and a daily wage. */
+export const CREW: Record<string, { name: string; role: string; perk: string; fee: number; wage: number }> = {
+  mechanic: { name: 'Rosa', role: 'Mechanic', perk: 'Halves wear on the plane.', fee: 250, wage: 6 },
+  navigator: { name: 'Teo', role: 'Navigator', perk: 'Clears the fog much further around you.', fee: 300, wage: 7 },
+  quartermaster: { name: 'Big Ned', role: 'Quartermaster', perk: 'Packs the hold tighter: +2 crates.', fee: 350, wage: 8 },
+};
+
+/** Hired pilots fly your old aircraft on a fixed trade route and send home the profit. */
+export const PILOT_FEE = 500;
+export const PILOT_WAGE = 15; // per day
+export const PILOT_CRATES = 4; // per round trip
+export const MAX_PILOTS = 3;

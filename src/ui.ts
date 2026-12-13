@@ -1,5 +1,5 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
-import { FUEL_PRICE, TOWN_SIZES, WORKSHOPS, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
+import { CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, FUEL_PRICE, TOWN_SIZES, WORKSHOPS, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
   GameState,
@@ -21,6 +21,10 @@ import {
   sellPrice,
   townGrowth,
   townNeed,
+  dailyWages,
+  dismissCrew,
+  hireCrew,
+  hirePilot,
   workshopAt,
   buyWorkshop,
   collectWorkshop,
@@ -205,6 +209,46 @@ function renderPanel() {
       if (h.rumor && unknownLeft) body.append(para(`&ldquo;${h.rumor}&rdquo;`, 'rumor'));
       if (h.hangarRumor) body.append(para(`&ldquo;${h.hangarRumor}&rdquo;`, 'rumor'));
       body.append(para('&ldquo;Keep clear of the grey storm clouds on your chart. They drift a little every day.&rdquo;', 'rumor'));
+
+      const h3 = (t: string) => {
+        const el = document.createElement('h3');
+        el.textContent = t;
+        body.append(el);
+      };
+      h3('Crew for hire');
+      body.append(para(`Wages are paid each day. Current daily wages: $${dailyWages(s)}.`, 'muted'));
+      for (const [id, c] of Object.entries(CREW)) {
+        const div = document.createElement('div');
+        div.className = 'notice';
+        div.innerHTML = `<b>${c.name}, ${c.role}</b><br>${c.perk} $${c.fee} to sign, $${c.wage} a day.`;
+        if (s.crew.includes(id)) div.append(button('Let them go', () => { dismissCrew(s, id); act(null); }));
+        else div.append(button('Hire', () => act(hireCrew(s, id)), s.money < c.fee));
+        body.append(div);
+      }
+
+      h3('Pilots for hire');
+      body.append(para(`A pilot flies a fixed trade route, buying 4 crates here and selling them at the other end every two days, and sends you the profit. $${PILOT_FEE} to hire, $${PILOT_WAGE} a day.`, 'muted'));
+      for (const p of s.pilots) {
+        const to = HARBORS.find((x) => x.id === p.to)!.name;
+        const from = HARBORS.find((x) => x.id === p.from)!.name;
+        const g = GOODS.find((x) => x.id === p.good)!.name;
+        body.append(para(`&bull; ${g}: ${from} to ${to}. Earned $${p.earned} so far.`));
+      }
+      if (s.pilots.length < MAX_PILOTS) {
+        // suggest the best route from here using today's prices
+        let best: { to: string; good: (typeof GOODS)[number]['id']; gain: number } | null = null;
+        for (const g of GOODS) for (const other of HARBORS) {
+          if (other.id === h.id || !s.known.includes(other.id)) continue;
+          const gain = sellPrice(s, other.id, g.id) - buyPrice(s, h.id, g.id);
+          if (!best || gain > best.gain) best = { to: other.id, good: g.id, gain };
+        }
+        if (best && best.gain > 0) {
+          const b = best;
+          const label = `${GOODS.find((x) => x.id === b.good)!.name} to ${HARBORS.find((x) => x.id === b.to)!.name} (about $${b.gain * 2} a day before wages)`;
+          body.append(para(label));
+          body.append(button(`Hire a pilot for this route ($${PILOT_FEE})`, () => act(hirePilot(s, h.id, b.to, b.good)), s.money < PILOT_FEE));
+        } else body.append(para('No profitable route from here right now.', 'muted'));
+      }
       break;
     }
     case 'hangar': {

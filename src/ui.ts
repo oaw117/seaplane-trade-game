@@ -1,0 +1,90 @@
+// The HTML overlay: top bar (money, fuel, cargo), the harbor market panel and short messages.
+import { GOODS, HARBORS, PLANE } from './data';
+import {
+  GameState,
+  buy,
+  buyPrice,
+  cargoCount,
+  refuel,
+  refuelCost,
+  sell,
+  sellPrice,
+} from './state';
+
+const $ = (id: string) => document.getElementById(id)!;
+
+let toastTimer: number | undefined;
+export function toast(message: string) {
+  const el = $('toast');
+  el.textContent = message;
+  el.classList.remove('hidden');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el.classList.add('hidden'), 2600);
+}
+
+export function updateHud(s: GameState) {
+  $('hud-money').textContent = `${Math.floor(s.money)} lire`;
+  ($('hud-fuel') as HTMLElement).style.width = `${(s.fuel / PLANE.fuelMax) * 100}%`;
+  $('hud-cargo').textContent = `Hold ${cargoCount(s)}/${PLANE.cargoMax}`;
+}
+
+export interface HarborCallbacks {
+  onChange: () => void; // something was bought, sold or refuelled
+  onDepart: () => void;
+  onReset: () => void;
+}
+
+export function showHarbor(s: GameState, harborId: string, cb: HarborCallbacks) {
+  const h = HARBORS.find((x) => x.id === harborId)!;
+  $('harbor-name').textContent = h.name;
+  $('harbor-blurb').textContent = h.blurb;
+  const unknownTarget = h.rumor && HARBORS.some((x) => !s.known.includes(x.id));
+  $('harbor-rumor').textContent = unknownTarget ? h.rumor! : '';
+
+  const render = () => {
+    const body = $('market');
+    body.innerHTML = '';
+    for (const g of GOODS) {
+      const base = h.basePrices[g.id];
+      const sp = sellPrice(s, h.id, g.id);
+      const bp = buyPrice(s, h.id, g.id);
+      const tr = document.createElement('tr');
+      const cls = sp < base * 0.95 ? 'cheap' : sp > base * 1.05 ? 'dear' : '';
+      tr.innerHTML = `<td>${g.name}</td><td>${bp}</td><td class="${cls}">${sp}</td><td>${s.cargo[g.id]}</td><td></td>`;
+      const cell = tr.lastElementChild!;
+      const bBuy = document.createElement('button');
+      bBuy.textContent = 'Buy';
+      bBuy.disabled = s.money < bp || cargoCount(s) >= PLANE.cargoMax;
+      bBuy.onclick = () => act(buy(s, h.id, g.id));
+      const bSell = document.createElement('button');
+      bSell.textContent = 'Sell';
+      bSell.disabled = s.cargo[g.id] <= 0;
+      bSell.onclick = () => act(sell(s, h.id, g.id));
+      cell.append(bBuy, bSell);
+      body.append(tr);
+    }
+    const rb = $('btn-refuel') as HTMLButtonElement;
+    const cost = refuelCost(s);
+    rb.textContent = cost > 0 ? `Refuel (${cost} lire)` : 'Tank full';
+    rb.disabled = cost === 0 || s.money < 1;
+  };
+
+  const act = (err: string | null) => {
+    if (err) toast(err);
+    cb.onChange();
+    render();
+  };
+
+  ($('btn-refuel') as HTMLButtonElement).onclick = () => act(refuel(s));
+  ($('btn-depart') as HTMLButtonElement).onclick = () => cb.onDepart();
+  ($('btn-reset') as HTMLButtonElement).onclick = () => {
+    if (window.confirm('Start over? Your current progress will be lost.')) cb.onReset();
+  };
+
+  render();
+  $('harbor').classList.remove('hidden');
+}
+
+export function hideHarbor() {
+  $('harbor').classList.add('hidden');
+}

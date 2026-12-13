@@ -1,0 +1,122 @@
+// The player's saved progress, plus the rules for trading and fuel.
+import {
+  BUY_MARKUP,
+  FUEL_PRICE,
+  GOODS,
+  GoodId,
+  HARBORS,
+  PLANE,
+  PRICE_RECOVERY,
+  PRICE_STEP,
+  START_MONEY,
+} from './data';
+
+const SAVE_KEY = 'seaplane-trade-save-v1';
+
+export interface GameState {
+  money: number;
+  fuel: number;
+  cargo: Record<GoodId, number>;
+  x: number;
+  y: number;
+  dockedAt: string | null;
+  known: string[];
+  prices: Record<string, Record<GoodId, number>>;
+}
+
+function emptyCargo(): Record<GoodId, number> {
+  return { fish: 0, wine: 0, parts: 0, citrus: 0 };
+}
+
+export function newGame(): GameState {
+  const start = HARBORS[0];
+  const prices: GameState['prices'] = {};
+  for (const h of HARBORS) prices[h.id] = { ...h.basePrices };
+  return {
+    money: START_MONEY,
+    fuel: PLANE.fuelMax,
+    cargo: emptyCargo(),
+    x: start.x,
+    y: start.y,
+    dockedAt: start.id,
+    known: HARBORS.filter((h) => h.startsKnown).map((h) => h.id),
+    prices,
+  };
+}
+
+export function load(): GameState {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) return JSON.parse(raw) as GameState;
+  } catch {
+    // corrupted save: start fresh
+  }
+  return newGame();
+}
+
+export function save(s: GameState) {
+  localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+}
+
+export function resetSave() {
+  localStorage.removeItem(SAVE_KEY);
+}
+
+export function cargoCount(s: GameState) {
+  return GOODS.reduce((n, g) => n + s.cargo[g.id], 0);
+}
+
+export function sellPrice(s: GameState, harborId: string, good: GoodId) {
+  return Math.max(1, Math.round(s.prices[harborId][good]));
+}
+
+export function buyPrice(s: GameState, harborId: string, good: GoodId) {
+  return Math.max(1, Math.round(s.prices[harborId][good] * BUY_MARKUP));
+}
+
+export function buy(s: GameState, harborId: string, good: GoodId): string | null {
+  const cost = buyPrice(s, harborId, good);
+  if (cargoCount(s) >= PLANE.cargoMax) return 'The hold is full.';
+  if (s.money < cost) return 'Not enough money.';
+  s.money -= cost;
+  s.cargo[good] += 1;
+  s.prices[harborId][good] *= 1 + PRICE_STEP; // buying up stock makes it pricier
+  return null;
+}
+
+export function sell(s: GameState, harborId: string, good: GoodId): string | null {
+  if (s.cargo[good] <= 0) return 'You have none to sell.';
+  s.money += sellPrice(s, harborId, good);
+  s.cargo[good] -= 1;
+  s.prices[harborId][good] *= 1 - PRICE_STEP; // demand is being met, so the price drops
+  return null;
+}
+
+export function refuelCost(s: GameState) {
+  return Math.ceil((PLANE.fuelMax - s.fuel) * FUEL_PRICE);
+}
+
+export function refuel(s: GameState): string | null {
+  const missing = PLANE.fuelMax - s.fuel;
+  if (missing < 0.5) return 'The tank is already full.';
+  const affordable = Math.min(missing, s.money / FUEL_PRICE);
+  if (affordable < 1) return 'Not enough money for fuel.';
+  s.fuel += affordable;
+  s.money -= Math.ceil(affordable * FUEL_PRICE);
+  if (s.money < 0) s.money = 0;
+  return null;
+}
+
+/** Called on every landing: markets drift back towards their normal prices. */
+export function recoverPrices(s: GameState) {
+  for (const h of HARBORS) {
+    for (const g of GOODS) {
+      const p = s.prices[h.id][g.id];
+      s.prices[h.id][g.id] = p + (h.basePrices[g.id] - p) * PRICE_RECOVERY;
+    }
+  }
+}
+
+export function fuelNeeded(distance: number) {
+  return distance * PLANE.fuelPerUnit;
+}

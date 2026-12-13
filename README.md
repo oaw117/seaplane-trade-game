@@ -15,3 +15,12 @@ Then open the address it prints (on your phone too, if it's on the same Wi-Fi).
 ## Build
 
 `npm run build` puts a playable site in `dist/`. Pushing to `main` deploys it to GitHub Pages.
+
+## How to play (prototype)
+
+- You start docked at Port Alma with 100 lire and a full tank.
+- Buy goods where they're cheap, tap another harbor to fly there, and sell where they're dear.
+- Prices drop as you sell (you're meeting demand) and slowly recover over time.
+- Flying burns fuel. The faint circle shows how far you can go.
+- Two harbors are hidden. Fly out over open water to find them; harbor gossip gives hints.
+- Drag to look around the map. Progress saves automatically.

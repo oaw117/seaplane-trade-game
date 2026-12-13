@@ -4,13 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
     <title>Seaplane Trade Game</title>
-    <style>
-      html, body { margin: 0; padding: 0; height: 100%; background: #0b3d5c; overflow: hidden; }
-      #game { width: 100%; height: 100%; }
-    </style>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div id="game"></div>
+
+    <div id="hud">
+      <span id="hud-money"></span>
+      <span class="fuel">Fuel <span class="bar"><span id="hud-fuel"></span></span></span>
+      <span id="hud-cargo"></span>
+    </div>
+
+    <div id="toast" class="hidden"></div>
+
+    <div id="harbor" class="hidden">
+      <div class="harbor-head">
+        <h2 id="harbor-name"></h2>
+        <p id="harbor-blurb"></p>
+        <p id="harbor-rumor"></p>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Goods</th><th>Buy</th><th>Sell</th><th>In hold</th><th></th></tr>
+        </thead>
+        <tbody id="market"></tbody>
+      </table>
+      <div class="harbor-actions">
+        <button id="btn-refuel"></button>
+        <button id="btn-depart" class="primary">Take off</button>
+      </div>
+      <button id="btn-reset" class="link">Start a new game</button>
+    </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

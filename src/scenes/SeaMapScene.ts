@@ -1111,6 +1111,29 @@ export class SeaMapScene extends Phaser.Scene {
       g.fillStyle(rnd.frac() < 0.5 ? 0x2980b9 : 0x1a5f8f, 0.25);
       g.fillEllipse(rnd.between(380, WORLD_WIDTH - 380), rnd.between(220, WORLD_HEIGHT - 220), rnd.between(300, 700), rnd.between(160, 380));
     }
+    // soft mottled texture over the whole sea, tiled
+    if (!this.textures.exists('seaNoise')) {
+      const N = 512;
+      const tex = this.textures.createCanvas('seaNoise', N, N)!;
+      const ctx = tex.getContext();
+      ctx.filter = 'blur(14px)';
+      const nr = new Phaser.Math.RandomDataGenerator(['noise']);
+      for (let i = 0; i < 260; i++) {
+        const x = nr.frac() * N, y = nr.frac() * N, r = 20 + nr.frac() * 70;
+        ctx.fillStyle = nr.frac() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,20,50,0.09)';
+        for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { ctx.beginPath(); ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2); ctx.fill(); }
+      }
+      ctx.filter = 'none';
+      // faint ripple streaks
+      for (let i = 0; i < 90; i++) {
+        const x = nr.frac() * N, y = nr.frac() * N, l = 10 + nr.frac() * 26;
+        ctx.strokeStyle = 'rgba(214,234,248,0.12)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + l / 2, y - 4, x + l, y); ctx.stroke();
+      }
+      tex.refresh();
+    }
+    this.add.tileSprite(0, 0, WORLD_WIDTH, WORLD_HEIGHT, 'seaNoise').setOrigin(0, 0).setTileScale(2.2).setAlpha(0.8);
     // short wave crests in two sizes
     for (let i = 0; i < 700; i++) {
       const x = rnd.between(40, WORLD_WIDTH - 40);
@@ -1164,16 +1187,46 @@ export class SeaMapScene extends Phaser.Scene {
   /** Clumps of jungle and palms scattered over land, keeping clear of the beach. */
   private paintJungle(g: Phaser.GameObjects.Graphics, inside: (x: number, y: number) => boolean, box: { x: number; y: number; w: number; h: number }, count: number, seed: string) {
     const rnd = new Phaser.Math.RandomDataGenerator([seed]);
-    const greens = [0x1e8449, 0x239b56, 0x28b463, 0x186a3b];
+    const greens = [0x1e8449, 0x239b56, 0x28b463, 0x186a3b, 0x2e8b57];
+    // grass and scrub inland, so only the coast is sand: soft-edged stamps, no hard circles
+    if (!this.textures.exists('softBlob')) {
+      const tex = this.textures.createCanvas('softBlob', 128, 128)!;
+      const ctx = tex.getContext();
+      const grd = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grd.addColorStop(0, 'rgba(255,255,255,1)');
+      grd.addColorStop(0.55, 'rgba(255,255,255,0.7)');
+      grd.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, 128, 128);
+      tex.refresh();
+    }
+    for (let i = 0; i < count * 0.7; i++) {
+      const x = box.x + rnd.frac() * box.w, y = box.y + rnd.frac() * box.h;
+      if (!inside(x, y)) continue;
+      this.add.image(x, y, 'softBlob').setTint(rnd.pick([0x7aa356, 0x6b9a4b, 0x88b062, 0x5f8d43])).setAlpha(0.55).setScale(rnd.between(14, 26) / 10);
+    }
+    for (let i = 0; i < count * 0.12; i++) {
+      const x = box.x + rnd.frac() * box.w, y = box.y + rnd.frac() * box.h;
+      if (!inside(x, y)) continue;
+      this.add.image(x, y, 'softBlob').setTint(0xc9a66b).setAlpha(0.35).setScale(rnd.between(5, 10) / 10, rnd.between(3, 5) / 10); // bare earth
+    }
+    g = this.add.graphics(); // trees go on top of the grass
     for (let i = 0; i < count; i++) {
       const x = box.x + rnd.frac() * box.w;
       const y = box.y + rnd.frac() * box.h;
       if (!inside(x, y)) continue;
       const r = rnd.between(18, 46);
-      g.fillStyle(0x0b3d2e, 0.25).fillCircle(x + r * 0.25, y + r * 0.3, r); // shadow on the ground
-      g.fillStyle(greens[i % greens.length], 0.95).fillCircle(x, y, r);
-      g.fillStyle(0x145a32, 0.35).fillCircle(x + r * 0.2, y + r * 0.2, r * 0.75); // shaded side
-      g.fillStyle(0x58d68d, 0.5).fillCircle(x - r * 0.3, y - r * 0.3, r * 0.45); // sunlit side
+      g.fillStyle(0x0b3d2e, 0.3).fillCircle(x + r * 0.3, y + r * 0.35, r * 1.02); // shadow on the ground
+      const col = greens[i % greens.length];
+      // a tree crown built from a few lumpy lobes, shaded from the upper left sun
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2 + i;
+        g.fillStyle(col, 1).fillCircle(x + Math.cos(a) * r * 0.42, y + Math.sin(a) * r * 0.42, r * 0.62);
+      }
+      g.fillStyle(col, 1).fillCircle(x, y, r * 0.7);
+      g.fillStyle(0x0e4d2a, 0.35).fillCircle(x + r * 0.22, y + r * 0.25, r * 0.7); // shaded side
+      g.fillStyle(0x7bdc94, 0.35).fillCircle(x - r * 0.28, y - r * 0.3, r * 0.42); // sunlit side
+      g.fillStyle(0xd5f5e3, 0.25).fillCircle(x - r * 0.38, y - r * 0.4, r * 0.16); // glint
       if (i % 7 === 0) {
         // a palm crown seen from above
         g.lineStyle(4, 0x1e8449, 0.95);
@@ -1231,14 +1284,37 @@ export class SeaMapScene extends Phaser.Scene {
       g.fillStyle(0x239b56).fillEllipse(l.x, l.y + 10, l.island.w * 0.7, l.island.h * 0.5);
     }
     switch (l.kind) {
-      case 'lighthouse':
-        g.fillStyle(0xfdfefe).fillRect(l.x - 10, l.y - 50, 20, 50);
-        g.fillStyle(0xc0392b).fillRect(l.x - 10, l.y - 36, 20, 10).fillTriangle(l.x - 14, l.y - 50, l.x + 14, l.y - 50, l.x, l.y - 68);
-        g.fillStyle(0xf9e79f, 0.5).fillCircle(l.x, l.y - 46, 26);
+      case 'lighthouse': {
+        const O = 0x2b2118;
+        g.fillStyle(0x000000, 0.25).fillEllipse(l.x + 16, l.y + 4, 46, 14); // shadow
+        g.fillStyle(0x95a5a6).fillEllipse(l.x, l.y + 2, 40, 14).lineStyle(2, O).strokeEllipse(l.x, l.y + 2, 40, 14); // rock base
+        const tower = [new Phaser.Math.Vector2(l.x - 13, l.y), new Phaser.Math.Vector2(l.x - 8, l.y - 56), new Phaser.Math.Vector2(l.x + 8, l.y - 56), new Phaser.Math.Vector2(l.x + 13, l.y)];
+        g.fillStyle(0xfdfefe).fillPoints(tower, true);
+        g.fillStyle(0xc0392b).fillRect(l.x - 11, l.y - 22, 22, 9).fillRect(l.x - 9, l.y - 44, 18, 8);
+        g.fillStyle(0x000000, 0.18).fillRect(l.x + 2, l.y - 56, 10, 56); // shaded side
+        g.lineStyle(2, O).strokePoints(tower, true);
+        g.fillStyle(0x2c3e50).fillRect(l.x - 11, l.y - 60, 22, 5);
+        g.fillStyle(0xf9e79f).fillRect(l.x - 7, l.y - 70, 14, 10).lineStyle(2, O).strokeRect(l.x - 7, l.y - 70, 14, 10);
+        g.fillStyle(0xc0392b).fillTriangle(l.x - 10, l.y - 70, l.x + 10, l.y - 70, l.x, l.y - 82).lineStyle(2, O).strokeTriangle(l.x - 10, l.y - 70, l.x + 10, l.y - 70, l.x, l.y - 82);
+        g.fillStyle(0xf9e79f, 0.22).fillCircle(l.x, l.y - 65, 42);
+        g.fillStyle(0xf9e79f, 0.3).fillCircle(l.x, l.y - 65, 22);
         break;
+      }
       case 'volcano':
-        g.fillStyle(0x8d6e63).fillTriangle(l.x - 60, l.y + 20, l.x + 60, l.y + 20, l.x, l.y - 70);
-        g.fillStyle(0xd35400).fillTriangle(l.x - 12, l.y - 52, l.x + 12, l.y - 52, l.x, l.y - 70);
+        {
+          const O = 0x2b2118;
+          const V = (x: number, y: number) => new Phaser.Math.Vector2(l.x + x, l.y + y);
+          const cone = [V(-72, 24), V(-30, -40), V(-14, -62), V(14, -62), V(30, -40), V(72, 24)];
+          g.fillStyle(0x000000, 0.25).fillEllipse(l.x + 20, l.y + 26, 150, 26);
+          g.fillStyle(0x8d6e63).fillPoints(cone, true);
+          g.fillStyle(0x5d4037, 0.6).fillPoints([V(0, -62), V(14, -62), V(30, -40), V(72, 24), V(10, 24)], true); // shaded flank
+          g.fillStyle(0xbcaaa4, 0.5).fillPoints([V(-14, -62), V(-6, -62), V(-40, 24), V(-72, 24), V(-30, -40)], true); // sunlit flank
+          g.lineStyle(2, 0x4e342e, 0.6);
+          for (const dx of [-40, -18, 6, 30]) g.lineBetween(l.x + dx * 0.3, l.y - 58, l.x + dx, l.y + 20); // gullies
+          g.fillStyle(0xd35400).fillPoints([V(-12, -62), V(-4, -40), V(2, -50), V(8, -30), V(12, -62)], true); // lava
+          g.fillStyle(0xf5b041, 0.8).fillEllipse(l.x, l.y - 62, 26, 7); // glowing crater
+          g.lineStyle(2.5, O).strokePoints(cone, true);
+        }
         g.fillStyle(0xbdc3c7, 0.7).fillCircle(l.x + 8, l.y - 96, 20).fillCircle(l.x + 26, l.y - 128, 26).fillCircle(l.x + 50, l.y - 166, 32);
         break;
       case 'reef': {
@@ -1263,9 +1339,16 @@ export class SeaMapScene extends Phaser.Scene {
     const q = QUESTS.find((x) => x.id === questId);
     const found = this.s.foundDay[questId];
     if (!q || found === undefined || this.s.day - found >= WRECK_DAYS) return;
-    const hull = this.add.ellipse(q.x, q.y, 70, 26, 0xe67e22).setStrokeStyle(4, 0x2c3e50).setRotation(0.4);
-    const mast = this.add.rectangle(q.x, q.y - 22, 5, 40, 0x2c3e50).setRotation(0.4);
-    const c = this.add.container(0, 0, [hull, mast]).setName(questId);
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.25).fillEllipse(q.x + 6, q.y + 8, 84, 30);
+    g.fillStyle(0x48c9b0, 0.35).fillEllipse(q.x, q.y + 4, 110, 44); // stirred-up shallows
+    const hullPts = [[-40, -6], [30, -12], [44, 0], [30, 12], [-40, 8]].map(([x, y]) => new Phaser.Math.Vector2(q.x + x * Math.cos(0.4) - y * Math.sin(0.4), q.y + x * Math.sin(0.4) + y * Math.cos(0.4)));
+    g.fillStyle(0x8d5a3b).fillPoints(hullPts, true).lineStyle(3, 0x2b2118).strokePoints(hullPts, true);
+    g.fillStyle(0xe67e22).fillCircle(q.x - 6, q.y - 2, 5);
+    g.lineStyle(5, 0x5d4037).lineBetween(q.x - 4, q.y - 2, q.x + 18, q.y - 30);
+    g.fillStyle(0xf6efdc, 0.9).fillTriangle(q.x + 18, q.y - 30, q.x + 30, q.y - 12, q.x + 8, q.y - 14); // torn sail
+    g.lineStyle(2, 0xffffff, 0.6).strokeEllipse(q.x, q.y + 4, 100, 36);
+    const c = this.add.container(0, 0, [g]).setName(questId);
     this.wrecks.add(c);
   }
 
@@ -1297,8 +1380,16 @@ export class SeaMapScene extends Phaser.Scene {
     // pier: from a few units inland out over the water, with a boat moored alongside
     const p0 = { x: shore.x - ux * 8, y: shore.y - uy * 8 };
     const p1 = { x: shore.x + ux * 80, y: shore.y + uy * 80 };
-    g.lineStyle(12, 0x6e4b2a).lineBetween(p0.x, p0.y, p1.x, p1.y);
-    g.lineStyle(14, 0x6e4b2a).lineBetween(p1.x - uy * 18, p1.y + ux * 18, p1.x + uy * 18, p1.y - ux * 18);
+    g.lineStyle(18, 0x000000, 0.2).lineBetween(p0.x + 5, p0.y + 6, p1.x + 5, p1.y + 6); // shadow on the water
+    g.lineStyle(16, 0x3a2617).lineBetween(p0.x, p0.y, p1.x, p1.y);
+    g.lineStyle(12, 0x9b7250).lineBetween(p0.x, p0.y, p1.x, p1.y);
+    g.lineStyle(20, 0x3a2617).lineBetween(p1.x - uy * 19, p1.y + ux * 19, p1.x + uy * 19, p1.y - ux * 19);
+    g.lineStyle(15, 0x9b7250).lineBetween(p1.x - uy * 18, p1.y + ux * 18, p1.x + uy * 18, p1.y - ux * 18);
+    g.lineStyle(1.5, 0x5d3d26, 0.8); // planks across the pier
+    for (let k = 0; k < 90; k += 6) {
+      const q = { x: p0.x + ux * k, y: p0.y + uy * k };
+      g.lineBetween(q.x - uy * 6, q.y + ux * 6, q.x + uy * 6, q.y - ux * 6);
+    }
     g.fillStyle(0x4a2f1b);
     for (let k = 1; k <= 4; k++) {
       const q = { x: shore.x + ux * k * 18, y: shore.y + uy * k * 18 };
@@ -1307,7 +1398,14 @@ export class SeaMapScene extends Phaser.Scene {
     const boat = { x: shore.x + ux * 50 + uy * 16, y: shore.y + uy * 50 - ux * 16 };
     // seaplanes tie up just past the end of the pier, on the water
     this.dockPoints.set(h.id, { x: shore.x + ux * 110, y: shore.y + uy * 110 });
-    g.fillStyle(0xfdf6e3).fillEllipse(boat.x, boat.y, 16, 16);
+    {
+      // a small dinghy moored alongside, pointing along the pier
+      const a = Math.atan2(uy, ux);
+      const pts = [[-14, -6], [10, -6], [18, 0], [10, 6], [-14, 6]].map(([px, py]) => new Phaser.Math.Vector2(boat.x + px * Math.cos(a) - py * Math.sin(a), boat.y + px * Math.sin(a) + py * Math.cos(a)));
+      g.fillStyle(0x000000, 0.2).fillEllipse(boat.x + 3, boat.y + 4, 34, 14);
+      g.fillStyle(0xfdf6e3).fillPoints(pts, true).lineStyle(2, 0x2b2118).strokePoints(pts, true);
+      g.fillStyle(0x6e4b2a).fillCircle(boat.x, boat.y, 3);
+    }
     // houses: only on land squares near the town, the closest to the shore first
     const spots: { x: number; y: number; d: number }[] = [];
     for (let dx = -70; dx <= 70; dx += 26) {
@@ -1318,11 +1416,21 @@ export class SeaMapScene extends Phaser.Scene {
       }
     }
     spots.sort((a, b) => a.d - b.d);
+    const O = 0x2b2118;
+    const walls = [0xfdfefe, 0xf6e7c8, 0xe8d8b8, 0xfdf2e0];
+    const roofs = [0xc0392b, 0xd35400, 0xa04000, 0xb03a2e];
     spots.slice(0, 7).forEach((sp, i) => {
-      const x = sp.x - 10, y = sp.y - 8;
-      g.fillStyle(0x000000, 0.18).fillRect(x + 4, y + 4, 20, 16);
-      g.fillStyle(0xfdfefe).fillRect(x, y, 20, 16);
-      g.fillStyle(i % 2 ? 0xc0392b : 0xd35400).fillTriangle(x - 3, y, x + 23, y, x + 10, y - 11);
+      const x = sp.x - 11, y = sp.y - 6, w = 22, hh = 15;
+      g.fillStyle(0x000000, 0.25).fillEllipse(x + w / 2 + 6, y + hh + 2, w + 14, 9); // shadow
+      g.fillStyle(walls[i % 4]).fillRect(x, y, w, hh);
+      g.fillStyle(0x000000, 0.15).fillRect(x + w * 0.6, y, w * 0.4, hh); // shaded side
+      g.fillStyle(0x5a3b25).fillRect(x + 4, y + 6, 5, 9); // door
+      g.fillStyle(0xf9e79f).fillRect(x + 13, y + 5, 5, 4); // lit window
+      g.lineStyle(1.5, O).strokeRect(x, y, w, hh);
+      const roof = roofs[i % 4];
+      g.fillStyle(roof).fillTriangle(x - 4, y + 1, x + w + 4, y + 1, x + w / 2, y - 13);
+      g.fillStyle(0x000000, 0.22).fillTriangle(x + w / 2, y - 13, x + w + 4, y + 1, x + w / 2, y + 1); // far roof slope
+      g.lineStyle(1.5, O).strokeTriangle(x - 4, y + 1, x + w + 4, y + 1, x + w / 2, y - 13);
     });
     // flagpole in the town's colour so it matches the chart
     const f = spots[spots.length > 1 ? 1 : 0] ?? { x: h.x, y: h.y };

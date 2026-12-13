@@ -3,6 +3,7 @@ import { HARBORS } from '../data';
 import { windAngleAt, windFromName } from '../weather';
 import { backdropSvg, buildingSvg, palmSvg, svgUri } from '../docksArt';
 import { planeSideSvg } from '../planeSideArt';
+import { BoatKind, boatSideSvg } from '../boatSideArt';
 import { GameState, aircraft, paintOf } from '../state';
 import { LOCATION_NAMES, LocationId, closeLocation, openLocation, toast } from '../ui';
 
@@ -54,6 +55,8 @@ export class DocksScene extends Phaser.Scene {
     super('Docks');
   }
 
+  private boatKind: BoatKind = 'schooner';
+
   init(data: DocksData) {
     this.d = data;
     this.leaving = false;
@@ -73,6 +76,9 @@ export class DocksScene extends Phaser.Scene {
     }
     for (const lean of [1, -1]) queue(`dk-palm-${lean}`, palmSvg(lean));
     queue(this.sideKey(), planeSideSvg(aircraft(this.d.s).id, paintOf(this.d.s)));
+    const kinds: BoatKind[] = ['schooner', 'steamer', 'trawler', 'outrigger', 'ketch'];
+    this.boatKind = kinds[Math.floor(Math.random() * kinds.length)];
+    queue(`boat-${this.boatKind}`, boatSideSvg(this.boatKind));
     this.cameras.main.setBackgroundColor(t.skyTop);
     this.load.once('complete', () => this.build(h));
     this.load.start();
@@ -351,83 +357,15 @@ export class DocksScene extends Phaser.Scene {
 
   /** A visiting vessel anchored out in the bay. It's a different one each time you land. */
   private drawVisitorBoat() {
-    const kinds = ['schooner', 'steamer', 'trawler', 'outrigger', 'ketch'] as const;
-    const kind = kinds[Math.floor(Math.random() * kinds.length)];
     const x = 1150, wl = PIER_Y + 128; // waterline
-    const g = this.add.graphics();
-    const O = 0x3a2617;
-    const V = (px: number, py: number) => new Phaser.Math.Vector2(x + px, wl + py);
-    const hull = (len: number, h: number, col: number, stripe: number) => {
-      g.fillStyle(col).fillPoints([V(-len / 2 - 14, -h), V(len / 2 + 26, -h - 8), V(len / 2, 12), V(-len / 2 + 8, 12)], true);
-      g.lineStyle(3, O).strokePoints([V(-len / 2 - 14, -h), V(len / 2 + 26, -h - 8), V(len / 2, 12), V(-len / 2 + 8, 12)], true);
-      g.fillStyle(stripe).fillPoints([V(-len / 2 - 10, -h + 6), V(len / 2 + 22, -h - 2), V(len / 2 + 19, -h + 6), V(-len / 2 - 8, -h + 12)], true);
-    };
-    const sail = (mx: number, top: number, w: number, col = 0xfaf3e0) => {
-      g.fillStyle(col).fillPoints([V(mx + 4, top), V(mx + 4, -34), V(mx + w, -34)], true);
-      g.lineStyle(2.5, O).strokePoints([V(mx + 4, top), V(mx + 4, -34), V(mx + w, -34)], true);
-      g.lineStyle(1.5, O, 0.3).lineBetween(x + mx + 4, wl + top + 40, x + mx + w * 0.6, wl - 34);
-    };
-    const mast = (mx: number, top: number) => {
-      g.fillStyle(0x6d4c41).fillRect(x + mx - 3, wl + top, 6, -top - 30);
-      g.lineStyle(2, O).strokeRect(x + mx - 3, wl + top, 6, -top - 30);
-    };
-    let width = 300;
-    if (kind === 'schooner') {
-      hull(240, 30, 0x1b2631, 0xc9a227);
-      mast(-40, -200); mast(50, -230);
-      sail(-40, -190, 80); sail(50, -220, 95);
-      g.fillStyle(0xfaf3e0).fillPoints([V(52, -220), V(150, -40), V(52, -40)], true);
-      g.lineStyle(2, O).lineBetween(x + 50, wl - 228, x + 160, wl - 40);
-      g.fillStyle(0xc0392b).fillTriangle(x + 50, wl - 232, x + 50, wl - 220, x + 72, wl - 226);
-    } else if (kind === 'steamer') {
-      hull(280, 40, 0x2c3e50, 0xc0392b);
-      g.fillStyle(0xfdfefe).fillRect(x - 70, wl - 84, 150, 40);
-      g.lineStyle(3, O).strokeRect(x - 70, wl - 84, 150, 40);
-      for (let k = 0; k < 6; k++) g.fillStyle(0x85c1e9).fillCircle(x - 54 + k * 24, wl - 64, 6);
-      g.fillStyle(0xf0e6d2).fillRect(x - 20, wl - 120, 70, 36).lineStyle(3, O).strokeRect(x - 20, wl - 120, 70, 36);
-      g.fillStyle(0xd35400).fillRect(x + 10, wl - 180, 28, 60).lineStyle(3, O).strokeRect(x + 10, wl - 180, 28, 60);
-      g.fillStyle(0x1b2631).fillRect(x + 10, wl - 180, 28, 12);
-      for (let k = 0; k < 4; k++) g.fillStyle(0xbdc3c7, 0.5 - k * 0.1).fillCircle(x + 20 - k * 22, wl - 196 - k * 16, 12 + k * 6);
-      mast(-110, -150);
-      width = 340;
-    } else if (kind === 'trawler') {
-      hull(200, 34, 0xf0e6d2, 0x1f618d);
-      g.fillStyle(0xfdfefe).fillRect(x + 20, wl - 90, 60, 50).lineStyle(3, O).strokeRect(x + 20, wl - 90, 60, 50);
-      g.fillStyle(0x85c1e9).fillRect(x + 30, wl - 80, 18, 14).fillRect(x + 54, wl - 80, 18, 14);
-      g.fillStyle(0xc0392b).fillRect(x + 16, wl - 98, 68, 10).lineStyle(2, O).strokeRect(x + 16, wl - 98, 68, 10);
-      mast(-30, -170);
-      g.lineStyle(3, O).lineBetween(x - 30, wl - 160, x - 110, wl - 40).lineBetween(x - 30, wl - 160, x + 60, wl - 100);
-      // nets hanging from the boom
-      g.lineStyle(1.5, 0x5d6d7e, 0.8);
-      for (let k = 0; k < 8; k++) g.lineBetween(x - 100 + k * 8, wl - 50 - k * 12, x - 100 + k * 8, wl - 30);
-      for (let k = 0; k < 5; k++) g.lineBetween(x - 104, wl - 40 - k * 14, x - 40, wl - 120 - k * 6);
-      g.fillStyle(0xe67e22).fillCircle(x - 70, wl - 34, 7).fillCircle(x - 56, wl - 30, 7);
-      width = 260;
-    } else if (kind === 'outrigger') {
-      // long canoe with an outrigger float and a crab-claw sail
-      g.fillStyle(0x8d5a3b).fillPoints([V(-120, -18), V(120, -24), V(100, 6), V(-104, 6)], true);
-      g.lineStyle(3, O).strokePoints([V(-120, -18), V(120, -24), V(100, 6), V(-104, 6)], true);
-      g.fillStyle(0xc9a227).fillRect(x - 110, wl - 20, 220, 4);
-      g.fillStyle(0xa1785a).fillEllipse(x + 10, wl + 4, 160, 14);
-      g.lineStyle(3, O).lineBetween(x - 50, wl - 20, x - 40, wl + 2).lineBetween(x + 60, wl - 22, x + 50, wl + 2);
-      g.fillStyle(0xe59866).fillPoints([V(-10, -20), V(-90, -170), V(-30, -180), V(70, -70)], true);
-      g.lineStyle(3, O).strokePoints([V(-10, -20), V(-90, -170), V(-30, -180), V(70, -70)], true);
-      g.lineStyle(2, O).lineBetween(x - 10, wl - 20, x - 60, wl - 175);
-      g.lineStyle(1.5, O, 0.4).lineBetween(x - 30, wl - 60, x - 60, wl - 160).lineBetween(x + 10, wl - 50, x - 20, wl - 150);
-      width = 280;
-    } else {
-      // ketch: two masts, tan sails
-      hull(220, 30, 0x7b3f1d, 0xf0e6d2);
-      mast(20, -210); mast(-70, -150);
-      sail(20, -200, 90, 0xd7b98e); sail(-70, -140, 60, 0xd7b98e);
-      g.fillStyle(0xd7b98e).fillPoints([V(22, -205), V(130, -40), V(22, -40)], true);
-      g.lineStyle(2, O).lineBetween(x + 20, wl - 208, x + 140, wl - 36);
-    }
-    // anchor chain
-    g.lineStyle(2, 0x5d6d7e, 0.8).lineBetween(x + width / 2 - 40, wl - 20, x + width / 2 - 10, wl + 20);
-    g.y = 0;
-    this.tweens.add({ targets: g, y: 5, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.waterOver(x, wl, width + 80);
+    const art = boatSideSvg(this.boatKind);
+    const scale = 0.9;
+    const r = this.add.graphics();
+    r.fillStyle(0x000000, 0.12).fillEllipse(x, wl + 16, art.width * scale * 0.7, 14);
+    const img = this.add.image(x, wl + 2, `boat-${this.boatKind}`).setScale(scale).setOrigin(0.5, art.waterY / art.height);
+    this.tweens.add({ targets: img, y: wl + 7, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: img, angle: 1.2, duration: 3100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.waterOver(x, wl, art.width * scale + 40);
   }
 
   /** Your own aircraft, moored at the end of the pier and rocking gently on the swell. */

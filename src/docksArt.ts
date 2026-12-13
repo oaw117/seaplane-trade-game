@@ -188,6 +188,19 @@ export function buildingSvg(loc: string, w: number, h: number, wall: number, roo
     <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf2d0"/><stop offset="1" stop-color="#e8b86a"/></linearGradient>
     <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1d12"/><stop offset="1" stop-color="#4a3322"/></linearGradient>
     <filter id="sh" x="-20%" y="-20%" width="150%" height="150%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9 0.03" numOctaves="3" seed="${w + h}" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.35 -0.05"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="mottle" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="${w}" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.25  0 0 0 0 0.18  0 0 0 0 0.1  0 0 0 0.5 -0.18"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    <linearGradient id="eave" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.38"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+    <linearGradient id="dirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3322" stop-opacity="0"/><stop offset="1" stop-color="#4a3322" stop-opacity="0.35"/></linearGradient>
+    <linearGradient id="doorG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a5236"/><stop offset="0.6" stop-color="#5a3b25"/><stop offset="1" stop-color="#3e2716"/></linearGradient>
   </defs>`);
   const st = `stroke="${OUTLINE}" stroke-width="3" stroke-linejoin="round"`;
   const sw = (n: number) => `stroke="${OUTLINE}" stroke-width="${n}" stroke-linejoin="round"`;
@@ -196,6 +209,10 @@ export function buildingSvg(loc: string, w: number, h: number, wall: number, roo
   // walls with plank lines and a darker skirting board
   p.push(`<rect x="${L}" y="${T}" width="${w}" height="${h}" fill="url(#wall)" ${st}/>`);
   for (let x = L + 15; x < R - 4; x += 15) p.push(`<line x1="${x}" y1="${T + 3}" x2="${x}" y2="${B - 3}" stroke="${OUTLINE}" stroke-width="1" opacity="0.22"/>`);
+  p.push(`<rect x="${L + 1.5}" y="${T + 1.5}" width="${w - 3}" height="${h - 3}" fill="#000" filter="url(#grain)"/>`);
+  p.push(`<rect x="${L + 1.5}" y="${T + 1.5}" width="${w - 3}" height="${h - 3}" fill="#000" filter="url(#mottle)"/>`);
+  p.push(`<rect x="${L + 1.5}" y="${B - 60}" width="${w - 3}" height="58" fill="url(#dirt)"/>`);
+  p.push(`<rect x="${L + 1.5}" y="${T + 1.5}" width="${w - 3}" height="${shape === 'awning' ? 80 : 34}" fill="url(#eave)"/>`);
   p.push(`<rect x="${L}" y="${B - 26}" width="${w}" height="26" fill="#000" opacity="0.14"/>`);
   p.push(`<line x1="${L}" y1="${B - 26}" x2="${R}" y2="${B - 26}" stroke="${OUTLINE}" stroke-width="2" opacity="0.6"/>`);
 
@@ -213,10 +230,19 @@ export function buildingSvg(loc: string, w: number, h: number, wall: number, roo
       p.push(`<path d="M${L - 26} ${T + 12} ${fr}Z" fill="#a8844c" ${sw(2)}/>`);
     } else {
       p.push(`<path d="M${L - 24} ${T + 8} L${cx} ${peak} L${R + 24} ${T + 8} Z" fill="url(#roof)" ${st}/>`);
-      for (let k = 1; k < 7; k++) {
-        const u = k / 7;
-        p.push(`<line x1="${cx + (L - 24 - cx) * u}" y1="${peak + (T + 8 - peak) * u}" x2="${cx + (R + 24 - cx) * u}" y2="${peak + (T + 8 - peak) * u}" stroke="${OUTLINE}" stroke-width="1.5" opacity="0.3"/>`);
+      for (let k = 1; k < 8; k++) {
+        const u = k / 8;
+        const y = peak + (T + 8 - peak) * u;
+        const x0 = cx + (L - 24 - cx) * u, x1 = cx + (R + 24 - cx) * u;
+        let sc = `M${x0} ${y}`;
+        for (let x = x0; x < x1 - 1; x += 16) sc += ` q8 7 ${Math.min(16, x1 - x)} 0`;
+        p.push(`<path d="${sc}" stroke="${OUTLINE}" stroke-width="1.4" fill="none" opacity="0.35"/>`);
+        p.push(`<line x1="${x0 + 3}" y1="${y + 2}" x2="${x1 - 3}" y2="${y + 2}" stroke="#ffffff" stroke-width="1" opacity="0.12"/>`);
       }
+      p.push(`<path d="M${L - 24} ${T + 8} L${cx} ${peak} L${R + 24} ${T + 8} Z" fill="#000" filter="url(#mottle)" opacity="0.8"/>`);
+      // ridge cap and fascia boards
+      p.push(`<path d="M${L - 28} ${T + 11} L${cx} ${peak - 4} L${R + 28} ${T + 11}" stroke="${OUTLINE}" stroke-width="7" fill="none" stroke-linejoin="round"/>`);
+      p.push(`<path d="M${L - 26} ${T + 9} L${cx} ${peak - 2} L${R + 26} ${T + 9}" stroke="#e9dcc0" stroke-width="3" fill="none" stroke-linejoin="round"/>`);
       // gable vent
       p.push(`<circle cx="${cx}" cy="${T - 26}" r="12" fill="url(#dark)" ${sw(2)}/>`);
     }
@@ -249,9 +275,13 @@ export function buildingSvg(loc: string, w: number, h: number, wall: number, roo
     for (let x = cx - 108 + 36; x < cx + 108; x += 36) p.push(`<line x1="${x}" y1="${B - 163}" x2="${x}" y2="${B}" stroke="#6b7b8c" stroke-width="2"/>`);
     p.push(`<ellipse cx="${cx}" cy="${B - 46}" rx="66" ry="22" fill="#2e86c1" stroke="${OUTLINE}" stroke-width="2"/><rect x="${cx - 5}" y="${B - 94}" width="10" height="90" fill="#566573"/>`);
   } else {
-    p.push(`<rect x="${cx - 24}" y="${B - 88}" width="48" height="88" rx="3" fill="#5a3b25" ${st}/>`);
-    p.push(`<rect x="${cx - 16}" y="${B - 80}" width="32" height="34" fill="#6d4a30" stroke="${OUTLINE}" stroke-width="1.5"/>`);
-    p.push(`<circle cx="${cx + 14}" cy="${B - 40}" r="3.5" fill="#f5b041"/>`);
+    p.push(`<rect x="${cx - 31}" y="${B - 96}" width="62" height="96" rx="2" fill="#e9dcc0" ${sw(2.5)}/>`);
+    p.push(`<rect x="${cx - 24}" y="${B - 88}" width="48" height="88" rx="2" fill="url(#doorG)" ${sw(2)}/>`);
+    p.push(`<rect x="${cx - 24}" y="${B - 88}" width="48" height="10" fill="#000" opacity="0.3"/>`);
+    p.push(`<rect x="${cx - 17}" y="${B - 76}" width="34" height="28" rx="2" fill="none" stroke="${OUTLINE}" stroke-width="1.5" opacity="0.6"/><rect x="${cx - 17}" y="${B - 42}" width="34" height="34" rx="2" fill="none" stroke="${OUTLINE}" stroke-width="1.5" opacity="0.6"/>`);
+    p.push(`<line x1="${cx - 15}" y1="${B - 75}" x2="${cx - 15}" y2="${B - 50}" stroke="#ffffff" stroke-width="1.5" opacity="0.25"/>`);
+    p.push(`<circle cx="${cx + 15}" cy="${B - 44}" r="3.5" fill="#f5b041" stroke="${OUTLINE}" stroke-width="1"/>`);
+    p.push(`<rect x="${cx - 36}" y="${B - 6}" width="72" height="6" fill="#8d8170" ${sw(1.5)}/>`);
     const wins = loc === 'fuel' ? [] : w >= 170 ? [L + 20, R - 64] : [L + 18];
     for (const wx of wins) {
       // windows sit below an awning, never on top of it

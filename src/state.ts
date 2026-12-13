@@ -64,7 +64,7 @@ export function newGame(): GameState {
 export function load(): GameState {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) return JSON.parse(raw) as GameState;
+    if (raw) return { ...newGame(), ...(JSON.parse(raw) as Partial<GameState>) }; // fill in fields added since the save was made
   } catch {
     // corrupted save: start fresh
   }

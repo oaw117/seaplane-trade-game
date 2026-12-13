@@ -22,3 +22,12 @@ document.getElementById('btn-shy')?.addEventListener('click', () => {
   localStorage.setItem(SHY_KEY, '1');
   shy.remove();
 });
+
+// How-to-play guide: the ? button opens it, and it shows once on a brand-new game.
+const guide = document.getElementById('guide')!;
+document.getElementById('btn-help')!.addEventListener('click', () => guide.classList.remove('hidden'));
+document.getElementById('btn-guide-close')!.addEventListener('click', () => guide.classList.add('hidden'));
+if (!localStorage.getItem('seaplane-guide-seen')) {
+  localStorage.setItem('seaplane-guide-seen', '1');
+  guide.classList.remove('hidden');
+}

@@ -8,7 +8,7 @@ const S = (v: number) => v * MAP_SCALE;
 export const WORLD_WIDTH = S(1920);
 export const WORLD_HEIGHT = S(1920);
 
-export type GoodId = 'fish' | 'copra' | 'pearls' | 'supplies';
+export type GoodId = 'fish' | 'crabs' | 'coconuts' | 'bananas' | 'pearls' | 'supplies' | 'rum';
 
 export interface Good {
   id: GoodId;
@@ -17,9 +17,12 @@ export interface Good {
 
 export const GOODS: Good[] = [
   { id: 'fish', name: 'Fish' },
-  { id: 'copra', name: 'Coconuts' },
+  { id: 'crabs', name: 'Crabs' },
+  { id: 'coconuts', name: 'Coconuts' },
+  { id: 'bananas', name: 'Bananas' },
   { id: 'pearls', name: 'Pearls' },
   { id: 'supplies', name: 'Supplies' },
+  { id: 'rum', name: 'Rum' },
 ];
 
 /** The big crescent island: an outer circle with an offset inner circle cut out of it. */
@@ -55,7 +58,8 @@ export interface HarborDef {
   /** Upgrade levels this town's hangar sells (empty: no hangar). Spread out so players hunt for them. */
   hangar: { tank?: number[]; hold?: number[]; aircraft?: number[] };
   hangarRumor?: string; // tavern gossip pointing to what other hangars sell
-  basePrices: Record<GoodId, number>;
+  basePrices: Record<GoodId, number>; // the town's normal price for each good
+  produces: GoodId[]; // goods you can buy here; everything else can only be sold
   rumor?: string; // a hint about an undiscovered place
 }
 
@@ -70,7 +74,8 @@ export const HARBORS: HarborDef[] = [
     startsKnown: true,
     hangar: { tank: [1, 2] },
     hangarRumor: 'If you want more cargo space or a bigger plane, the hangar in Coral Bay is the place.',
-    basePrices: { fish: 11, copra: 14, pearls: 85, supplies: 14 },
+    basePrices: { fish: 13, crabs: 20, coconuts: 11, bananas: 13, pearls: 95, supplies: 11, rum: 15 },
+    produces: ['supplies', 'rum'],
     rumor: 'A trader swears there are pearl divers on an atoll far to the northeast.',
   },
   {
@@ -83,20 +88,22 @@ export const HARBORS: HarborDef[] = [
     startsKnown: true,
     hangar: { hold: [1, 2, 3], aircraft: [1] },
     hangarRumor: 'Port Halcyon fits long-range fuel tanks. Nobody on the Crescent sells anything bigger.',
-    basePrices: { fish: 6, copra: 16, pearls: 95, supplies: 24 },
+    basePrices: { fish: 6, crabs: 10, coconuts: 12, bananas: 14, pearls: 100, supplies: 22, rum: 32 },
+    produces: ['fish', 'crabs'],
     rumor: 'Fishermen talk of a coconut island at the end of the reef chain to the east.',
   },
   {
     id: 'turtle',
     name: 'Turtle Cay',
-    blurb: 'A sleepy coconut island where turtles nest on the beach. Coconuts are cheap here.',
+    blurb: 'A sleepy coconut island where turtles nest on the beach. Coconuts and bananas are cheap here.',
     x: S(1325),
     y: S(1290),
     color: 0x9b59b6,
     startsKnown: false,
     hangar: {},
     hangarRumor: 'Pilots say the hangar out on Lantern Atoll can fit a tank big enough to cross any ocean.',
-    basePrices: { fish: 9, copra: 7, pearls: 75, supplies: 34 },
+    basePrices: { fish: 12, crabs: 11, coconuts: 5, bananas: 5, pearls: 85, supplies: 30, rum: 36 },
+    produces: ['coconuts', 'bananas', 'crabs'],
     rumor: 'The old pilots say someone lives on a lonely island in the far northwest. Nobody has the range to get there.',
   },
   {
@@ -109,7 +116,8 @@ export const HARBORS: HarborDef[] = [
     startsKnown: false,
     hangar: { tank: [3], aircraft: [2] },
     hangarRumor: 'With our transoceanic tank, even the lonely northwest island is in reach.',
-    basePrices: { fish: 14, copra: 12, pearls: 45, supplies: 42 },
+    basePrices: { fish: 8, crabs: 22, coconuts: 12, bananas: 16, pearls: 50, supplies: 38, rum: 40 },
+    produces: ['pearls', 'fish'],
     rumor: 'From here the lonely northwest island is a long way west over open sea.',
   },
   {
@@ -121,7 +129,8 @@ export const HARBORS: HarborDef[] = [
     color: 0x27ae60,
     startsKnown: false,
     hangar: {},
-    basePrices: { fish: 22, copra: 24, pearls: 140, supplies: 65 },
+    basePrices: { fish: 22, crabs: 14, coconuts: 20, bananas: 22, pearls: 90, supplies: 60, rum: 65 },
+    produces: ['pearls', 'crabs'],
   },
 ];
 
@@ -163,7 +172,7 @@ export const HOLDS: Upgrade[] = [
 export const START_MONEY = 100;
 export const FUEL_PRICE = 0.25; // dollars per unit of fuel
 export const REPAIR_PRICE = 0.6; // dollars per point of condition
-export const BUY_MARKUP = 1.15; // harbors sell to you for more than they buy
+export const BUY_MARKUP = 1; // one price per good: you buy and sell at the same price (trading moves it)
 export const PRICE_STEP = 0.07; // each crate traded moves the local price by 7%
 export const PRICE_RECOVERY = 0.3; // on each landing, prices close 30% of the gap back to normal
 export const REVEAL_RADIUS = 420; // fog clears this far around the plane
@@ -263,11 +272,11 @@ export const LANDMARK_BOUNTY = 40; // and this for a landmark
 
 /** What each town needs to grow, one entry per growth stage: [good, crates needed]. */
 export const TOWN_NEEDS: Record<string, [GoodId, number][]> = {
-  halcyon: [['fish', 15], ['pearls', 10], ['supplies', 30]],
-  coral: [['supplies', 15], ['copra', 20], ['pearls', 12]],
-  turtle: [['supplies', 10], ['fish', 20], ['supplies', 30]],
-  lantern: [['supplies', 12], ['copra', 20], ['fish', 30]],
-  farreef: [['supplies', 10], ['fish', 20], ['pearls', 10]],
+  halcyon: [['fish', 15], ['bananas', 20], ['pearls', 12]],
+  coral: [['supplies', 15], ['bananas', 20], ['rum', 20]],
+  turtle: [['supplies', 10], ['rum', 15], ['fish', 25]],
+  lantern: [['supplies', 12], ['bananas', 20], ['rum', 25]],
+  farreef: [['supplies', 10], ['rum', 15], ['bananas', 25]],
 };
 export const TOWN_SIZES = ['Village', 'Town', 'Busy port', 'Island capital'];
 export const NEED_BONUS = 1.25; // a town pays this much more for what it needs
@@ -281,7 +290,7 @@ export const STORM_DRIFT = 300; // map units a storm drifts per day
 export const WORKSHOPS: Record<string, { name: string; good: GoodId; perDay: number; cost: number; cap: number }> = {
   halcyon: { name: 'Fish smokehouse', good: 'fish', perDay: 3, cost: 400, cap: 24 },
   coral: { name: 'Fishing fleet', good: 'fish', perDay: 4, cost: 600, cap: 30 },
-  turtle: { name: 'Coconut grove', good: 'copra', perDay: 4, cost: 500, cap: 30 },
+  turtle: { name: 'Coconut grove', good: 'coconuts', perDay: 4, cost: 500, cap: 30 },
   lantern: { name: 'Pearl beds', good: 'pearls', perDay: 1, cost: 1500, cap: 10 },
   farreef: { name: 'Pearl diving camp', good: 'pearls', perDay: 2, cost: 2500, cap: 12 },
 };

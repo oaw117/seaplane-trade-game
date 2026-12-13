@@ -24,7 +24,7 @@ import {
   START_MONEY,
 } from './data';
 
-const SAVE_KEY = 'seaplane-trade-save-v2';
+const SAVE_KEY = 'seaplane-trade-save-v3';
 
 export interface GameState {
   money: number;
@@ -62,7 +62,7 @@ export const cargoMax = (s: GameState) => HOLDS[s.holdLevel].value + (s.crew?.in
 export const aircraft = (s: GameState) => AIRCRAFT[s.aircraftLevel];
 
 function emptyCargo(): Record<GoodId, number> {
-  return { fish: 0, copra: 0, pearls: 0, supplies: 0 };
+  return Object.fromEntries(GOODS.map((g) => [g.id, 0])) as Record<GoodId, number>;
 }
 
 export function newGame(): GameState {
@@ -144,6 +144,7 @@ export function buyPrice(s: GameState, harborId: string, good: GoodId) {
 
 export function buy(s: GameState, harborId: string, good: GoodId): string | null {
   const cost = buyPrice(s, harborId, good);
+  if (!HARBORS.find((h) => h.id === harborId)!.produces.includes(good)) return 'Nobody sells that here.';
   if (cargoCount(s) >= cargoMax(s)) return 'The hold is full.';
   if (s.money < cost) return 'Not enough money.';
   s.money -= cost;
@@ -154,6 +155,7 @@ export function buy(s: GameState, harborId: string, good: GoodId): string | null
 
 export function sell(s: GameState, harborId: string, good: GoodId): string | null {
   if (s.cargo[good] <= 0) return 'You have none to sell.';
+  if (HARBORS.find((h) => h.id === harborId)!.produces.includes(good)) return 'They make that here, so nobody will buy it.';
   s.money += sellPrice(s, harborId, good);
   s.cargo[good] -= 1;
   const need = townNeed(s, harborId);

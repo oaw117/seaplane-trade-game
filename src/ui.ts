@@ -154,24 +154,24 @@ function renderPanel() {
       );
       body.append(para(`Hold: ${cargoCount(s)} of ${cargoMax(s)} crates.`, 'muted'));
       const table = document.createElement('table');
-      table.innerHTML = '<thead><tr><th>Goods</th><th>Buy</th><th>Sell</th><th>Held</th><th></th></tr></thead>';
+      table.innerHTML = '<thead><tr><th>Goods</th><th>Price</th><th>Held</th><th></th></tr></thead>';
       const tbody = document.createElement('tbody');
       for (const g of GOODS) {
         const base = h.basePrices[g.id];
         const sp = sellPrice(s, h.id, g.id);
         const bp = buyPrice(s, h.id, g.id);
+        const local = h.produces.includes(g.id);
         const cls = sp < base * 0.95 ? 'cheap' : sp > base * 1.05 ? 'dear' : '';
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${g.name}</td><td>$${bp}</td><td class="${cls}">$${sp}</td><td>${s.cargo[g.id]}</td><td></td>`;
-        tr.lastElementChild!.append(
-          button('Buy', () => act(buy(s, h.id, g.id)), s.money < bp || cargoCount(s) >= cargoMax(s)),
-          button('Sell', () => act(sell(s, h.id, g.id)), s.cargo[g.id] <= 0),
-        );
+        tr.innerHTML = `<td>${g.name}${local ? ' <span class="local">local</span>' : ''}</td><td class="${cls}">$${local ? bp : sp}</td><td>${s.cargo[g.id]}</td><td></td>`;
+        const cell = tr.lastElementChild!;
+        if (local) cell.append(button('Buy', () => act(buy(s, h.id, g.id)), s.money < bp || cargoCount(s) >= cargoMax(s)));
+        else cell.append(button('Sell', () => act(sell(s, h.id, g.id)), s.cargo[g.id] <= 0));
         tbody.append(tr);
       }
       table.append(tbody);
       body.append(table);
-      body.append(para('Green prices are below normal here, red are above. Selling lowers the price.', 'muted'));
+      body.append(para('Each town sells what it makes (marked local) and buys everything else. Green prices are below normal, red above. Buying pushes a price up and selling pushes it down.', 'muted'));
 
       const def = WORKSHOPS[h.id];
       if (def) {
@@ -238,7 +238,7 @@ function renderPanel() {
       if (s.pilots.length < MAX_PILOTS) {
         // suggest the best route from here using today's prices
         let best: { to: string; good: (typeof GOODS)[number]['id']; gain: number } | null = null;
-        for (const g of GOODS) for (const other of HARBORS) {
+        for (const g of GOODS.filter((x) => h.produces.includes(x.id))) for (const other of HARBORS) {
           if (other.id === h.id || !s.known.includes(other.id)) continue;
           const gain = sellPrice(s, other.id, g.id) - buyPrice(s, h.id, g.id);
           if (!best || gain > best.gain) best = { to: other.id, good: g.id, gain };
@@ -308,7 +308,7 @@ function renderPanel() {
         }
         if (SHIPYARDS.includes(h.id) && s.ships.length < SHIP.maxShips) {
           let best: { to: string; good: (typeof GOODS)[number]['id']; gain: number } | null = null;
-          for (const g of GOODS) for (const other of HARBORS) {
+          for (const g of GOODS.filter((x) => h.produces.includes(x.id))) for (const other of HARBORS) {
             if (other.id === h.id || !s.known.includes(other.id)) continue;
             const gain = sellPrice(s, other.id, g.id) - buyPrice(s, h.id, g.id);
             if (!best || gain > best.gain) best = { to: other.id, good: g.id, gain };
@@ -372,7 +372,8 @@ function renderPanel() {
 /** Gossip about where goods sell well, based on the real prices at towns you know. */
 function priceTips(s: GameState, here: string): string[] {
   const tips: { gain: number; text: string }[] = [];
-  for (const g of GOODS) {
+  const origin = HARBORS.find((x) => x.id === here)!;
+  for (const g of GOODS.filter((x) => origin.produces.includes(x.id))) {
     const cost = buyPrice(s, here, g.id);
     for (const other of HARBORS) {
       if (other.id === here || !s.known.includes(other.id)) continue;

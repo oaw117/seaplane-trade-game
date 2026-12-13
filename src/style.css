@@ -69,3 +69,5 @@ body.chart-open #btn-chart::after { content: ' (close)'; }
 #event h2 { margin: 0 0 6px; color: #0b3d5c; }
 #event p { font-size: 15px; margin: 0 0 12px; }
 #event button { display: block; width: 100%; margin-top: 8px; }
+
+.local { font-size: 11px; background: #d5f5e3; color: #1e8449; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }

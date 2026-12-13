@@ -1,5 +1,5 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
-import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, TOWN_SIZES, WORKSHOPS, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
+import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, TOWN_SIZES, WORKSHOPS, STARTER_QUEST, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
 import { weatherRumors } from './weather';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
@@ -35,6 +35,7 @@ import {
   noteAllPrices,
   buyWorkshop,
   collectWorkshop,
+  completeStarter,
 } from './state';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -190,11 +191,14 @@ function renderPanel() {
         body.append(head);
         const goodName = GOODS.find((g) => g.id === def.good)!.name;
         const w = workshopAt(s, h.id);
+        const rate = def.perDay >= 1 ? `${def.perDay} crate a day` : `a crate every ${Math.round(1 / def.perDay)} days`;
         if (w) {
-          body.append(para(`Yours! It makes ${def.perDay} ${goodName.toLowerCase()} a day and stores up to ${def.cap}. Waiting for you: <b>${w.state.stored}</b>.`));
+          body.append(para(`Yours! It puts aside ${rate} of ${goodName.toLowerCase()}, up to ${def.cap} crates. Waiting for you: <b>${Math.floor(w.state.stored)}</b>.`));
           body.append(button('Load into the hold', () => act(collectWorkshop(s, h.id)), w.state.stored <= 0 || cargoCount(s) >= cargoMax(s)));
+        } else if (def.questOnly) {
+          body.append(para(`Not for sale. The harbor master hands this one to pilots who prove themselves: see the office.`, 'muted'));
         } else {
-          body.append(para(`For sale: makes ${def.perDay} ${goodName.toLowerCase()} a day, free for you to collect whenever you visit.`));
+          body.append(para(`For sale: ${rate} of ${goodName.toLowerCase()} set aside for you, up to ${def.cap} crates. A handy top-up, but you will still need to buy.`));
           body.append(button(`Buy it ($${def.cost})`, () => act(buyWorkshop(s, h.id)), s.money < def.cost));
         }
       }
@@ -312,6 +316,16 @@ function renderPanel() {
         el.textContent = t;
         body.append(el);
       };
+      if (h.id === STARTER_QUEST.town && !s.starterDone) {
+        head('First job from the harbor master');
+        const q = STARTER_QUEST;
+        body.append(para(`"Fly over to ${q.from} and bring me ${q.count} crates of ${q.good}. Do that and I'll sign over a share in our rum distillery. It puts a bit of rum aside for you every few days."`));
+        body.append(button(`Hand over ${q.count} ${q.good} (you have ${s.cargo[q.good]})`, () => {
+          const err = completeStarter(s);
+          if (!err) toast('The distillery share is yours! Collect the rum in the market whenever you pass through.');
+          act(err);
+        }, s.cargo[q.good] < q.count));
+      }
       if (s.contracts.length > 0) {
         head('Your deliveries');
         for (const c of s.contracts) {

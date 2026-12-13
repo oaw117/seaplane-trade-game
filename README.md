@@ -35,7 +35,7 @@ Then open the address it prints (on your phone too, if it's on the same Wi-Fi).
 - Hire crew at the tavern (a mechanic, a navigator, a quartermaster), each with a perk and a daily wage, and hire pilots to fly trade routes that send you profit.
 - Buy coastal steamers at the Port Halcyon and Coral Bay shipyards (harbor master's office). They haul 20 crates on a fixed route and you can watch them steam along on the map.
 - Things happen over open water: floating cargo, distress flares, sky pirates, tailwinds and bird strikes.
-- Buy a workshop (smokehouse, fishing fleet, coconut grove, pearl beds) from a town's market. It produces goods every day for you to collect when you visit.
+- Production shares: do the Port Halcyon harbor master's first job (3 fish from Coral Bay) to earn a share in the rum distillery. Other towns sell shares in their local goods. Each share sets aside a small trickle of crates for you to collect from the market, a top-up rather than a replacement for buying.
 - The Chart (also openable from the docks) shows what you know of each town's prices, how old that news is, and roughly what your hold would fetch there. Buy the tavern a crate of rum for price news from every town.
 - The market shows what you paid for the goods in your hold, so you can see whether a sale is a good deal.
 - The Survey Office pays a bounty for every new town and landmark you chart, and the survey board gives clues to what's still out there.

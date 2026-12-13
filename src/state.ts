@@ -7,6 +7,7 @@ import {
   PILOT_WAGE,
   MAX_PILOTS,
   WORKSHOPS,
+  STARTER_QUEST,
   NEED_BONUS,
   TOWN_NEEDS,
   PLANE,
@@ -58,6 +59,7 @@ export interface GameState {
   rumBoost?: string; // "harborId:day" when you bought the tavern a round
   activeQuest: string | null;
   doneQuests: string[];
+  starterDone: boolean;
 }
 
 export const fuelMax = (s: GameState) => TANKS[s.tankLevel].value;
@@ -102,6 +104,7 @@ export function newGame(): GameState {
     seen: {},
     activeQuest: null,
     doneQuests: [],
+    starterDone: false,
   };
 }
 
@@ -286,10 +289,22 @@ export function workshopAt(s: GameState, harborId: string) {
 
 export function buyWorkshop(s: GameState, harborId: string): string | null {
   const def = WORKSHOPS[harborId];
-  if (!def || s.workshops[harborId]) return 'Nothing for sale here.';
+  if (!def || def.questOnly || s.workshops[harborId]) return 'Nothing for sale here.';
   if (s.money < def.cost) return `You need $${def.cost}.`;
   s.money -= def.cost;
   s.workshops[harborId] = { stored: 0, lastDay: Math.floor(s.day) };
+  return null;
+}
+
+/** Hand in the starter job's crates and receive the town's production share. */
+export function completeStarter(s: GameState): string | null {
+  const q = STARTER_QUEST;
+  if (s.starterDone) return 'Already done.';
+  if (s.dockedAt !== q.town) return 'Bring them to the harbor master.';
+  if (s.cargo[q.good] < q.count) return `You need ${q.count} crates of ${q.good}.`;
+  s.cargo[q.good] -= q.count;
+  s.starterDone = true;
+  s.workshops[q.town] = { stored: 1, lastDay: Math.floor(s.day) };
   return null;
 }
 
@@ -298,7 +313,8 @@ export function collectWorkshop(s: GameState, harborId: string): string | null {
   if (!w || w.state.stored <= 0) return 'Nothing to collect yet.';
   const room = cargoMax(s) - cargoCount(s);
   if (room <= 0) return 'The hold is full.';
-  const n = Math.min(room, w.state.stored);
+  const n = Math.min(room, Math.floor(w.state.stored));
+  if (n <= 0) return 'Nothing to collect yet.';
   w.state.stored -= n;
   s.cargo[w.good] += n;
   return null;

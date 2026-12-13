@@ -287,13 +287,19 @@ export const STORM_WEAR_FACTOR = 4; // and take a beating
 export const STORM_DRIFT = 300; // map units a storm drifts per day
 
 /** Workshops you can buy. They produce goods every day into storage at that town. */
-export const WORKSHOPS: Record<string, { name: string; good: GoodId; perDay: number; cost: number; cap: number }> = {
-  halcyon: { name: 'Fish smokehouse', good: 'fish', perDay: 3, cost: 400, cap: 24 },
-  coral: { name: 'Fishing fleet', good: 'fish', perDay: 4, cost: 600, cap: 30 },
-  turtle: { name: 'Coconut grove', good: 'coconuts', perDay: 4, cost: 500, cap: 30 },
-  lantern: { name: 'Pearl beds', good: 'pearls', perDay: 1, cost: 1500, cap: 10 },
-  farreef: { name: 'Pearl diving camp', good: 'pearls', perDay: 2, cost: 2500, cap: 12 },
+/** Production shares: own a slice of a town's local output and it trickles into storage for you.
+ * Deliberately small, a top-up for your trading rather than a replacement for buying.
+ * The Halcyon share is never sold: it is the reward for the harbor master's starter job. */
+export const WORKSHOPS: Record<string, { name: string; good: GoodId; perDay: number; cost: number; cap: number; questOnly?: boolean }> = {
+  halcyon: { name: 'Share in the rum distillery', good: 'rum', perDay: 0.5, cost: 0, cap: 4, questOnly: true },
+  coral: { name: 'Share in a fishing boat', good: 'fish', perDay: 1, cost: 600, cap: 5 },
+  turtle: { name: 'Share in the banana plantation', good: 'bananas', perDay: 1, cost: 700, cap: 5 },
+  lantern: { name: 'Share in the pearl beds', good: 'pearls', perDay: 0.25, cost: 1800, cap: 2 },
+  farreef: { name: 'Share in a crab boat', good: 'crabs', perDay: 1, cost: 1000, cap: 5 },
 };
+
+/** The harbor master's first job at the starting town. */
+export const STARTER_QUEST = { town: 'halcyon', good: 'fish' as GoodId, count: 3, from: 'Coral Bay' };
 
 /** Crew you can hire at the tavern. Each costs a signing fee and a daily wage. */
 export const CREW: Record<string, { name: string; role: string; perk: string; fee: number; wage: number }> = {

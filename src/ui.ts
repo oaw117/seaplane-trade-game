@@ -1,10 +1,15 @@
 // The HTML overlay: top bar (money, fuel, cargo), the harbor market panel and short messages.
-import { GOODS, HARBORS, PLANE } from './data';
+import { GOODS, HARBORS } from './data';
 import {
   GameState,
   buy,
   buyPrice,
+  buyUpgrade,
   cargoCount,
+  cargoMax,
+  fuelMax,
+  nextUpgrade,
+  UpgradeKind,
   refuel,
   refuelCost,
   sell,
@@ -23,9 +28,9 @@ export function toast(message: string) {
 }
 
 export function updateHud(s: GameState) {
-  $('hud-money').textContent = `${Math.floor(s.money)} lire`;
-  ($('hud-fuel') as HTMLElement).style.width = `${(s.fuel / PLANE.fuelMax) * 100}%`;
-  $('hud-cargo').textContent = `Hold ${cargoCount(s)}/${PLANE.cargoMax}`;
+  $('hud-money').textContent = `$${Math.floor(s.money)}`;
+  ($('hud-fuel') as HTMLElement).style.width = `${(s.fuel / fuelMax(s)) * 100}%`;
+  $('hud-cargo').textContent = `Hold ${cargoCount(s)}/${cargoMax(s)}`;
 }
 
 export interface HarborCallbacks {
@@ -50,11 +55,11 @@ export function showHarbor(s: GameState, harborId: string, cb: HarborCallbacks) 
       const bp = buyPrice(s, h.id, g.id);
       const tr = document.createElement('tr');
       const cls = sp < base * 0.95 ? 'cheap' : sp > base * 1.05 ? 'dear' : '';
-      tr.innerHTML = `<td>${g.name}</td><td>${bp}</td><td class="${cls}">${sp}</td><td>${s.cargo[g.id]}</td><td></td>`;
+      tr.innerHTML = `<td>${g.name}</td><td>$${bp}</td><td class="${cls}">$${sp}</td><td>${s.cargo[g.id]}</td><td></td>`;
       const cell = tr.lastElementChild!;
       const bBuy = document.createElement('button');
       bBuy.textContent = 'Buy';
-      bBuy.disabled = s.money < bp || cargoCount(s) >= PLANE.cargoMax;
+      bBuy.disabled = s.money < bp || cargoCount(s) >= cargoMax(s);
       bBuy.onclick = () => act(buy(s, h.id, g.id));
       const bSell = document.createElement('button');
       bSell.textContent = 'Sell';
@@ -65,8 +70,36 @@ export function showHarbor(s: GameState, harborId: string, cb: HarborCallbacks) 
     }
     const rb = $('btn-refuel') as HTMLButtonElement;
     const cost = refuelCost(s);
-    rb.textContent = cost > 0 ? `Refuel (${cost} lire)` : 'Tank full';
+    rb.textContent = cost > 0 ? `Refuel ($${cost})` : 'Tank full';
     rb.disabled = cost === 0 || s.money < 1;
+
+    const hangar = $('hangar');
+    hangar.classList.toggle('hidden', !h.hangar);
+    if (h.hangar) {
+      const list = $('hangar-list');
+      list.innerHTML = '';
+      const kinds: [UpgradeKind, string][] = [
+        ['tank', `Fuel tank (range ${Math.round(fuelMax(s) * 22)})`],
+        ['hold', `Cargo hold (${cargoMax(s)} crates)`],
+      ];
+      for (const [kind, label] of kinds) {
+        const next = nextUpgrade(s, kind);
+        const row = document.createElement('div');
+        row.className = 'hangar-row';
+        row.innerHTML = `<span>${label}</span>`;
+        const b = document.createElement('button');
+        if (next) {
+          b.textContent = `${next.name}: $${next.cost}`;
+          b.disabled = s.money < next.cost;
+          b.onclick = () => act(buyUpgrade(s, kind));
+        } else {
+          b.textContent = 'Fully upgraded';
+          b.disabled = true;
+        }
+        row.append(b);
+        list.append(row);
+      }
+    }
   };
 
   const act = (err: string | null) => {

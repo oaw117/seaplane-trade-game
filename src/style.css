@@ -35,3 +35,6 @@ td button { padding: 6px 10px; margin-left: 2px; }
 #shy { position: fixed; inset: 0; z-index: 10; background: rgba(11, 61, 92, 0.96); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .shy-card { max-width: 360px; background: #fdf6e3; color: #2c3e50; border-radius: 16px; padding: 20px; text-align: center; }
 .shy-card h2 { margin: 0 0 8px; color: #0b3d5c; }
+
+#hangar h3 { margin: 10px 0 4px; font-size: 15px; color: #0b3d5c; }
+.hangar-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; }

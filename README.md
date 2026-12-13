@@ -20,9 +20,11 @@ Then open the address it prints (on your phone too, if it's on the same Wi-Fi).
 
 ## How to play (prototype)
 
-- You start docked at Port Alma with 100 lire and a full tank.
-- Buy goods where they're cheap, tap another harbor to fly there, and sell where they're dear.
-- Prices drop as you sell (you're meeting demand) and slowly recover over time.
-- Flying burns fuel. The faint circle shows how far you can go.
-- Two harbors are hidden. Fly out over open water to find them; harbor gossip gives hints.
-- Drag to look around the map. Progress saves automatically.
+- You start at Port Halcyon on Crescent Island with $100 and a small fuel tank. Coral Bay is the other starting city.
+- The sea is hidden under fog and clears as you fly over it. Towns are charted when you fly close to them.
+- Buy goods where they're cheap, tap another town to fly there, and sell where they're dear. Prices drop as you sell and slowly recover.
+- Flying burns fuel. The faint circle shows how far you can go. You can fly past the point of no return to explore, but if you run dry a fishing boat tows you home for a fee.
+- Upgrade your fuel tank and cargo hold at the hangars in the two starting cities. Bigger tanks open up Turtle Cay and Lantern Atoll, and eventually remote Far Reef.
+- Drag to look around (mouse wheel zooms on PC). Progress saves automatically.
+
+All place names are invented placeholders.

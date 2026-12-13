@@ -1,17 +1,19 @@
 // The player's saved progress, plus the rules for trading and fuel.
 import {
+  PLANE,
   BUY_MARKUP,
   FUEL_PRICE,
   GOODS,
   GoodId,
   HARBORS,
-  PLANE,
+  HOLDS,
+  TANKS,
   PRICE_RECOVERY,
   PRICE_STEP,
   START_MONEY,
 } from './data';
 
-const SAVE_KEY = 'seaplane-trade-save-v1';
+const SAVE_KEY = 'seaplane-trade-save-v2';
 
 export interface GameState {
   money: number;
@@ -22,10 +24,16 @@ export interface GameState {
   dockedAt: string | null;
   known: string[];
   prices: Record<string, Record<GoodId, number>>;
+  tankLevel: number;
+  holdLevel: number;
+  revealed: [number, number][]; // points where the fog has been cleared
 }
 
+export const fuelMax = (s: GameState) => TANKS[s.tankLevel].value;
+export const cargoMax = (s: GameState) => HOLDS[s.holdLevel].value;
+
 function emptyCargo(): Record<GoodId, number> {
-  return { fish: 0, wine: 0, parts: 0, citrus: 0 };
+  return { fish: 0, copra: 0, pearls: 0, supplies: 0 };
 }
 
 export function newGame(): GameState {
@@ -34,13 +42,16 @@ export function newGame(): GameState {
   for (const h of HARBORS) prices[h.id] = { ...h.basePrices };
   return {
     money: START_MONEY,
-    fuel: PLANE.fuelMax,
+    fuel: TANKS[0].value,
     cargo: emptyCargo(),
     x: start.x,
     y: start.y,
     dockedAt: start.id,
     known: HARBORS.filter((h) => h.startsKnown).map((h) => h.id),
     prices,
+    tankLevel: 0,
+    holdLevel: 0,
+    revealed: [],
   };
 }
 
@@ -76,7 +87,7 @@ export function buyPrice(s: GameState, harborId: string, good: GoodId) {
 
 export function buy(s: GameState, harborId: string, good: GoodId): string | null {
   const cost = buyPrice(s, harborId, good);
-  if (cargoCount(s) >= PLANE.cargoMax) return 'The hold is full.';
+  if (cargoCount(s) >= cargoMax(s)) return 'The hold is full.';
   if (s.money < cost) return 'Not enough money.';
   s.money -= cost;
   s.cargo[good] += 1;
@@ -93,11 +104,11 @@ export function sell(s: GameState, harborId: string, good: GoodId): string | nul
 }
 
 export function refuelCost(s: GameState) {
-  return Math.ceil((PLANE.fuelMax - s.fuel) * FUEL_PRICE);
+  return Math.ceil((fuelMax(s) - s.fuel) * FUEL_PRICE);
 }
 
 export function refuel(s: GameState): string | null {
-  const missing = PLANE.fuelMax - s.fuel;
+  const missing = fuelMax(s) - s.fuel;
   if (missing < 0.5) return 'The tank is already full.';
   const affordable = Math.min(missing, s.money / FUEL_PRICE);
   if (affordable < 1) return 'Not enough money for fuel.';
@@ -119,4 +130,22 @@ export function recoverPrices(s: GameState) {
 
 export function fuelNeeded(distance: number) {
   return distance * PLANE.fuelPerUnit;
+}
+
+export type UpgradeKind = 'tank' | 'hold';
+
+export function nextUpgrade(s: GameState, kind: UpgradeKind) {
+  const list = kind === 'tank' ? TANKS : HOLDS;
+  const level = kind === 'tank' ? s.tankLevel : s.holdLevel;
+  return list[level + 1] ?? null;
+}
+
+export function buyUpgrade(s: GameState, kind: UpgradeKind): string | null {
+  const up = nextUpgrade(s, kind);
+  if (!up) return 'Already the best available.';
+  if (s.money < up.cost) return `You need $${up.cost}.`;
+  s.money -= up.cost;
+  if (kind === 'tank') s.tankLevel += 1;
+  else s.holdLevel += 1;
+  return null;
 }

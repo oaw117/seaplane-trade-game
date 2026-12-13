@@ -4,7 +4,7 @@ import { SeaMapScene } from './scenes/SeaMapScene';
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  backgroundColor: '#1d6fa3',
+  backgroundColor: '#0d2a3d',
   scale: {
     mode: Phaser.Scale.RESIZE,
     width: window.innerWidth,

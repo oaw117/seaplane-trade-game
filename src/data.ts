@@ -52,7 +52,9 @@ export interface HarborDef {
   y: number;
   color: number; // marker colour, matching the sketch
   startsKnown: boolean;
-  hangar: boolean; // can buy plane upgrades here
+  /** Upgrade levels this town's hangar sells (empty: no hangar). Spread out so players hunt for them. */
+  hangar: { tank?: number[]; hold?: number[]; aircraft?: number[] };
+  hangarRumor?: string; // tavern gossip pointing to what other hangars sell
   basePrices: Record<GoodId, number>;
   rumor?: string; // a hint about an undiscovered place
 }
@@ -66,7 +68,8 @@ export const HARBORS: HarborDef[] = [
     y: S(1415),
     color: 0xe74c3c,
     startsKnown: true,
-    hangar: true,
+    hangar: { tank: [1, 2] },
+    hangarRumor: 'If you want more cargo space or a bigger plane, the hangar in Coral Bay is the place.',
     basePrices: { fish: 11, copra: 14, pearls: 85, supplies: 14 },
     rumor: 'A trader swears there are pearl divers on an atoll far to the northeast.',
   },
@@ -78,7 +81,8 @@ export const HARBORS: HarborDef[] = [
     y: S(1640),
     color: 0x3498db,
     startsKnown: true,
-    hangar: true,
+    hangar: { hold: [1, 2, 3], aircraft: [1] },
+    hangarRumor: 'Port Halcyon fits long-range fuel tanks. Nobody on the Crescent sells anything bigger.',
     basePrices: { fish: 6, copra: 16, pearls: 95, supplies: 24 },
     rumor: 'Fishermen talk of a coconut island at the end of the reef chain to the east.',
   },
@@ -90,7 +94,8 @@ export const HARBORS: HarborDef[] = [
     y: S(1290),
     color: 0x9b59b6,
     startsKnown: false,
-    hangar: false,
+    hangar: {},
+    hangarRumor: 'Pilots say the hangar out on Lantern Atoll can fit a tank big enough to cross any ocean.',
     basePrices: { fish: 9, copra: 7, pearls: 75, supplies: 34 },
     rumor: 'The old pilots say someone lives on a lonely island in the far northwest. Nobody has the range to get there.',
   },
@@ -102,7 +107,8 @@ export const HARBORS: HarborDef[] = [
     y: S(578),
     color: 0xf1c40f,
     startsKnown: false,
-    hangar: false,
+    hangar: { tank: [3], aircraft: [2] },
+    hangarRumor: 'With our transoceanic tank, even the lonely northwest island is in reach.',
     basePrices: { fish: 14, copra: 12, pearls: 45, supplies: 42 },
     rumor: 'From here the lonely northwest island is a long way west over open sea.',
   },
@@ -114,7 +120,7 @@ export const HARBORS: HarborDef[] = [
     y: S(115),
     color: 0x27ae60,
     startsKnown: false,
-    hangar: false,
+    hangar: {},
     basePrices: { fish: 22, copra: 24, pearls: 140, supplies: 65 },
   },
 ];

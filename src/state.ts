@@ -166,14 +166,19 @@ export function repair(s: GameState): string | null {
 
 export type UpgradeKind = 'tank' | 'hold' | 'aircraft';
 
+export function currentLevel(s: GameState, kind: UpgradeKind) {
+  return kind === 'tank' ? s.tankLevel : kind === 'hold' ? s.holdLevel : s.aircraftLevel;
+}
+
 export function nextUpgrade(s: GameState, kind: UpgradeKind) {
   const list = kind === 'tank' ? TANKS : kind === 'hold' ? HOLDS : AIRCRAFT;
   const level = kind === 'tank' ? s.tankLevel : kind === 'hold' ? s.holdLevel : s.aircraftLevel;
   return list[level + 1] ?? null;
 }
 
-export function buyUpgrade(s: GameState, kind: UpgradeKind): string | null {
+export function buyUpgrade(s: GameState, kind: UpgradeKind, harborLevels: number[]): string | null {
   const up = nextUpgrade(s, kind);
+  if (!harborLevels.includes(currentLevel(s, kind) + 1)) return 'Not sold here.';
   if (!up) return 'Already the best available.';
   if (s.money < up.cost) return `You need $${up.cost}.`;
   s.money -= up.cost;

@@ -56,7 +56,7 @@ export class DocksScene extends Phaser.Scene {
     this.drawBackdrop(h.color);
 
     const order: LocationId[] = ['fuel', 'repairs', 'market', 'tavern', 'office'];
-    if (h.hangar) order.push('hangar');
+    if (Object.values(h.hangar).some((levels) => levels && levels.length > 0)) order.push('hangar');
     let x = 470;
     for (const loc of order) {
       const st = STYLES[loc];

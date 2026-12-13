@@ -11,6 +11,7 @@ import {
   aircraft,
   fuelMax,
   nextUpgrade,
+  currentLevel,
   refuel,
   refuelCost,
   repair,
@@ -164,13 +165,10 @@ function renderPanel() {
       for (const tip of priceTips(s, h.id)) body.append(para(`&ldquo;${tip}&rdquo;`, 'rumor'));
       const unknownLeft = HARBORS.some((x) => !s.known.includes(x.id));
       if (h.rumor && unknownLeft) body.append(para(`&ldquo;${h.rumor}&rdquo;`, 'rumor'));
+      if (h.hangarRumor) body.append(para(`&ldquo;${h.hangarRumor}&rdquo;`, 'rumor'));
       break;
     }
     case 'hangar': {
-      if (!h.hangar) {
-        body.append(para('There is no hangar here. Upgrades are sold in Port Halcyon and Coral Bay.', 'muted'));
-        break;
-      }
       const plane = aircraft(s);
       body.append(para(`<b>${plane.name}</b>: ${plane.blurb}`));
       const kinds: [UpgradeKind, string][] = [
@@ -179,13 +177,16 @@ function renderPanel() {
         ['hold', `Cargo hold: ${cargoMax(s)} crates`],
       ];
       for (const [kind, label] of kinds) {
+        const levels = h.hangar[kind] ?? [];
+        if (levels.length === 0) continue; // this hangar doesn't deal in it
         const next = nextUpgrade(s, kind);
         body.append(para(label));
-        body.append(
-          next
-            ? button(`Buy ${next.name} ($${next.cost})`, () => act(buyUpgrade(s, kind)), s.money < next.cost)
-            : button('Fully upgraded', () => {}, true),
-        );
+        if (!next) body.append(button('Fully upgraded', () => {}, true));
+        else if (levels.includes(currentLevel(s, kind) + 1))
+          body.append(button(`Buy ${next.name} ($${next.cost})`, () => act(buyUpgrade(s, kind, levels)), s.money < next.cost));
+        else if (Math.max(...levels) <= currentLevel(s, kind))
+          body.append(para(`You already have the best this hangar can fit. Ask around for a hangar that sells the ${next.name}.`, 'muted'));
+        else body.append(para(`This hangar only fits bigger models. Get the ${next.name} somewhere else first.`, 'muted'));
       }
       break;
     }

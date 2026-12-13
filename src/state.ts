@@ -60,6 +60,8 @@ export interface GameState {
   activeQuest: string | null;
   doneQuests: string[];
   starterDone: boolean;
+  stormIntel: { x: number; y: number; r: number; day: number; rumor: boolean }[];
+  plumeIntel: Record<string, { a: number; day: number; rumor: boolean }>;
 }
 
 export const fuelMax = (s: GameState) => TANKS[s.tankLevel].value;
@@ -105,6 +107,8 @@ export function newGame(): GameState {
     activeQuest: null,
     doneQuests: [],
     starterDone: false,
+    stormIntel: [],
+    plumeIntel: {},
   };
 }
 
@@ -399,9 +403,9 @@ export function avgPaid(s: GameState, good: GoodId) {
 }
 
 /** Remember a town's prices, from a visit (exact) or a rumor. */
-export function notePrice(s: GameState, harborId: string, good: GoodId, rumor: boolean) {
+export function notePrice(s: GameState, harborId: string, good: GoodId, rumor: boolean, price?: number) {
   s.seen[harborId] = s.seen[harborId] ?? {};
-  s.seen[harborId][good] = { p: sellPrice(s, harborId, good), day: Math.floor(s.day), rumor };
+  s.seen[harborId][good] = { p: price ?? sellPrice(s, harborId, good), day: Math.floor(s.day), rumor };
 }
 
 export function noteAllPrices(s: GameState, harborId: string, rumor: boolean) {

@@ -47,6 +47,13 @@ export const ISLETS = [
   { x: S(975), y: S(1553), w: S(52), h: S(20) },
 ];
 
+/** Is this map point on land? (the crescent or any islet) */
+export function isLand(x: number, y: number) {
+  const o = CRESCENT.outer, i = CRESCENT.inner;
+  if (Math.hypot(x - o.x, y - o.y) < o.r && Math.hypot(x - i.x, y - i.y) > i.r) return true;
+  return ISLETS.some((e) => ((x - e.x) / (e.w / 2)) ** 2 + ((y - e.y) / (e.h / 2)) ** 2 < 1);
+}
+
 export interface HarborDef {
   id: string;
   name: string;

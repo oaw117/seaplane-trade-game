@@ -1,6 +1,6 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
 import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, TOWN_SIZES, WORKSHOPS, STARTER_QUEST, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
-import { weatherRumors } from './weather';
+import { weatherRumors, gossipRand } from './weather';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
   GameState,
@@ -420,14 +420,17 @@ function priceTips(s: GameState, here: string, count = 2): string[] {
     const cost = buyPrice(s, here, g.id);
     for (const other of HARBORS) {
       if (other.id === here || !s.known.includes(other.id)) continue;
-      const price = sellPrice(s, other.id, g.id);
-      const gain = price - cost;
-      if (gain > 0) tips.push({ gain, text: `${g.name} is fetching $${price} a crate in ${other.name}.`, town: other.id, good: g.id } as never);
+      const real = sellPrice(s, other.id, g.id);
+      const gain = real - cost;
+      // gossip gets the number wrong now and then
+      const k = gossipRand(s.day, here + other.id + g.id, 7);
+      const price = k < 0.2 ? Math.max(1, Math.round(real * (k < 0.1 ? 0.7 : 1.35))) : real;
+      if (gain > 0) tips.push({ gain, price, text: `${g.name} is fetching around $${price} a crate in ${other.name}, so they say.`, town: other.id, good: g.id } as never);
     }
   }
   tips.sort((a, b) => b.gain - a.gain);
-  const chosen = tips.slice(0, count) as unknown as { text: string; town: string; good: (typeof GOODS)[number]['id'] }[];
-  for (const t of chosen) notePrice(s, t.town, t.good, true); // rumors go on your chart
+  const chosen = tips.slice(0, count) as unknown as { text: string; price: number; town: string; good: (typeof GOODS)[number]['id'] }[];
+  for (const t of chosen) notePrice(s, t.town, t.good, true, t.price); // rumors go on your chart
   const out = chosen.map((t) => t.text);
   if (out.length === 0) out.push("Nothing here is worth hauling to the towns you know. Try selling what you're carrying.");
   return out;

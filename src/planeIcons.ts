@@ -24,6 +24,8 @@ function bake(scene: Phaser.Scene, id: string, w: number, h: number, draw: (g: P
   g.fillStyle(0x000000, 0.18);
   g.fillEllipse(w / 2 + 8, h / 2 + 10, w * 0.8, h * 0.35);
   draw(g, w / 2, h / 2);
+  // sunlight from the top-left: a soft sheen across everything
+  g.fillStyle(0xffffff, 0.12).fillEllipse(w / 2 - w * 0.12, h / 2 - h * 0.12, w * 0.55, h * 0.3);
   g.generateTexture(planeIconKey(id), w + 12, h + 12);
   g.destroy();
 }

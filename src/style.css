@@ -91,3 +91,17 @@ body.in-docks #btn-help { bottom: 76px; }
 
 body.bingo #hud-fuel { background: #e74c3c; animation: blink 0.8s infinite; }
 @keyframes blink { 50% { opacity: 0.3; } }
+
+/* ---- art pass: warmer, more 1930s travel-poster UI ---- */
+#hud { background: linear-gradient(180deg, rgba(11,61,92,.95), rgba(11,61,92,.78)); border-bottom: 2px solid #c9a227; letter-spacing: .3px; }
+#hud-fuel { background: linear-gradient(90deg, #f39c12, #f1c40f); }
+.bar { border: 1px solid rgba(253,246,227,.35); }
+#toast { background: #fdf6e3; border: 2px solid #c9a227; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+#docks-bar { background: linear-gradient(0deg, rgba(11,61,92,.97), rgba(11,61,92,.85)); border-top: 2px solid #c9a227; }
+#docks-bar h2 { font-variant: small-caps; letter-spacing: 1px; }
+#panel { background: linear-gradient(180deg, #fdf6e3, #f6ead0); border-top: 4px solid #c9a227; }
+#panel h2 { font-variant: small-caps; letter-spacing: 1px; border-bottom: 1px dashed #c9a227; padding-bottom: 4px; }
+#panel h3 { font-variant: small-caps; letter-spacing: .5px; color: #7b241c; }
+button { box-shadow: 0 2px 0 rgba(0,0,0,.18); border: 1px solid rgba(0,0,0,.08); }
+button.primary { background: linear-gradient(180deg, #d0453a, #a93226); }
+#btn-chart, #heading, #wind { border: 1px solid rgba(201,162,39,.6); }

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import {
+  isLand,
   CRESCENT,
   DISCOVER_RADIUS,
   FIND_RADIUS,
@@ -54,6 +55,9 @@ interface Target {
   harbor: HarborDef | null;
 }
 
+/** How far you can see weather from the cockpit, in map units. */
+const SIGHT = 900;
+
 export class SeaMapScene extends Phaser.Scene {
   private s!: GameState;
   private plane!: Phaser.GameObjects.Image;
@@ -84,6 +88,8 @@ export class SeaMapScene extends Phaser.Scene {
   private traffic: { kind: 'ship' | 'plane'; x: number; y: number; tx: number; ty: number; speed: number; color: number }[] = [];
   private trafficGfx!: Phaser.GameObjects.Graphics;
   private lastWindDay = -1;
+  private intelMarks: Phaser.GameObjects.Text[] = [];
+  private intelTimer = 0;
 
   constructor() {
     super('SeaMap');
@@ -374,12 +380,12 @@ export class SeaMapScene extends Phaser.Scene {
       if (!seen) lines.push('Prices unknown');
       else {
         const entries = Object.entries(seen);
-        const local = entries.filter(([g]) => h.produces.includes(g as never)).map(([g, v]) => `${names[g]} $${v.p}`);
+        const local = entries.filter(([g]) => h.produces.includes(g as never)).map(([g, v]) => `${names[g]} $${v.p}${v.rumor ? '?' : ''}`);
         const pays = entries
           .filter(([g]) => !h.produces.includes(g as never))
           .sort((a, b) => b[1].p / (GOODS_BASE[a[0]] ?? 1) - a[1].p / (GOODS_BASE[b[0]] ?? 1))
           .slice(0, 3)
-          .map(([g, v]) => `${names[g]} $${v.p}`);
+          .map(([g, v]) => `${names[g]} $${v.p}${v.rumor ? '?' : ''}`);
         if (local.length) lines.push(`Sells: ${local.join(', ')}`);
         if (pays.length) lines.push(`Pays well: ${pays.join(', ')}`);
         let value = 0;
@@ -390,7 +396,7 @@ export class SeaMapScene extends Phaser.Scene {
         if (value > 0) lines.push(`Your hold: ~$${value}`);
         const days = Math.floor(this.s.day) - Math.max(...entries.map(([, v]) => v.day));
         const rumor = entries.some(([, v]) => v.rumor);
-        lines.push(rumor ? '(from rumors)' : days === 0 ? '(seen today)' : `(seen ${days} day${days > 1 ? 's' : ''} ago)`);
+        lines.push(rumor ? '(? = rumor, may be wrong)' : days === 0 ? '(seen today)' : `(seen ${days} day${days > 1 ? 's' : ''} ago)`);
       }
       const t = this.add
         .text(h.x, h.y + 110, lines.join('\n'), {
@@ -470,19 +476,33 @@ export class SeaMapScene extends Phaser.Scene {
   /** Grey ash plumes streaming downwind from each volcano. */
   private drawPlumes() {
     const g = this.plumeGfx.clear();
-    const a = this.windAngle();
+    const now = this.windAngle();
     for (const v of this.volcanoes()) {
+      let a = now;
+      let alpha = 1;
+      if (this.chartOpen) {
+        // the chart only knows what you've seen or heard
+        const intel = this.s.plumeIntel[v.id];
+        if (!intel || !this.s.landmarks.includes(v.id)) continue;
+        a = intel.a;
+        alpha = intel.rumor || intel.day < Math.floor(this.s.day) ? 0.5 : 0.9;
+      } else {
+        const d = Phaser.Math.Distance.Between(this.s.x, this.s.y, v.x, v.y);
+        if (d > SIGHT + PLUME_LENGTH) continue;
+        alpha = Phaser.Math.Clamp((SIGHT + PLUME_LENGTH - d) / 400, 0, 1);
+        if (d < SIGHT) this.s.plumeIntel[v.id] = { a, day: Math.floor(this.s.day), rumor: false };
+      }
       for (let i = 0; i < 14; i++) {
         const along = (i / 13) * PLUME_LENGTH;
         const r = 40 + along * 0.35;
         const wobble = Math.sin(i * 1.7) * r * 0.2;
         const x = v.x + Math.cos(a) * along - Math.sin(a) * wobble;
         const y = v.y - 70 + Math.sin(a) * along + Math.cos(a) * wobble;
-        g.fillStyle(i % 2 ? 0x7f8c8d : 0x5d6d7e, 0.32 - i * 0.015).fillCircle(x, y, r);
+        g.fillStyle(i % 2 ? 0x7f8c8d : 0x5d6d7e, (0.32 - i * 0.015) * alpha).fillCircle(x, y, r);
       }
     }
     const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-    const toDeg = (Phaser.Math.RadToDeg(a) + 90 + 360) % 360;
+    const toDeg = (Phaser.Math.RadToDeg(now) + 90 + 360) % 360;
     const fromName = names[Math.round(((toDeg + 180) % 360) / 45) % 8];
     const el = document.getElementById('wind');
     const arrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
@@ -532,9 +552,20 @@ export class SeaMapScene extends Phaser.Scene {
   private drawStorms() {
     const g = this.stormGfx.clear();
     const t = this.time.now / 1000;
+    if (this.chartOpen) {
+      for (const m of this.s.stormIntel) {
+        const old = m.rumor || m.day < Math.floor(this.s.day);
+        g.fillStyle(0x566573, old ? 0.22 : 0.4).fillCircle(m.x, m.y, m.r);
+        g.lineStyle(6, 0x34495e, 0.5).strokeCircle(m.x, m.y, m.r);
+      }
+      return;
+    }
     for (const st of this.s.storms) {
       const r = this.stormSize(st);
       if (r < 20) continue;
+      const d = Phaser.Math.Distance.Between(this.s.x, this.s.y, st.x, st.y) - r;
+      if (d > SIGHT) continue;
+      g.setAlpha(1);
       const pulse = 1 + Math.sin(t * 0.8 + st.x) * 0.03;
       g.fillStyle(0x566573, 0.42).fillCircle(st.x, st.y, r * pulse);
       for (let k = 0; k < 3; k++) {
@@ -570,8 +601,59 @@ export class SeaMapScene extends Phaser.Scene {
         st.y += st.dy * 6 * dt;
       }
     }
-    this.drawStorms();
+    if (!this.chartOpen) {
+      this.drawStorms();
+      this.drawPlumes();
+      this.intelTimer += dt;
+      if (this.intelTimer > 0.5) {
+        this.intelTimer = 0;
+        this.noteVisibleStorms();
+      }
+    }
     this.moveTraffic(dt);
+  }
+
+  /** Storms you can see go on your chart as they are now. */
+  private noteVisibleStorms() {
+    for (const st of this.s.storms) {
+      const r = this.stormSize(st);
+      if (r < 20) continue;
+      if (Phaser.Math.Distance.Between(this.s.x, this.s.y, st.x, st.y) - r > SIGHT) continue;
+      this.s.stormIntel = this.s.stormIntel.filter((m) => Phaser.Math.Distance.Between(m.x, m.y, st.x, st.y) > st.r + m.r * 0.5);
+      this.s.stormIntel.push({ x: st.x, y: st.y, r, day: Math.floor(this.s.day), rumor: false });
+    }
+    // whatever you can see that isn't there any more is wiped off
+    this.s.stormIntel = this.s.stormIntel.filter((m) => {
+      const inView = Phaser.Math.Distance.Between(this.s.x, this.s.y, m.x, m.y) < SIGHT * 0.7;
+      return !inView || this.s.storms.some((st) => Phaser.Math.Distance.Between(m.x, m.y, st.x, st.y) < st.r + 50);
+    });
+    if (this.s.stormIntel.length > 12) this.s.stormIntel = this.s.stormIntel.slice(-12);
+  }
+
+  /** On the chart, mark weather you only know about second-hand or from days ago with a question mark. */
+  private drawIntelMarks() {
+    this.clearIntelMarks();
+    const today = Math.floor(this.s.day);
+    const mark = (x: number, y: number, label: string) => {
+      this.intelMarks.push(
+        this.add.text(x, y, label, { fontFamily: 'Georgia, serif', fontSize: '90px', color: '#fdf6e3', align: 'center' })
+          .setOrigin(0.5).setDepth(13).setShadow(4, 4, '#0b3d5c', 8),
+      );
+    };
+    for (const m of this.s.stormIntel) {
+      const age = today - m.day;
+      mark(m.x, m.y, m.rumor ? 'Storm?\n(rumor)' : age === 0 ? 'Storm\n(seen today)' : `Storm?\n(${age}d ago)`);
+    }
+    for (const v of this.volcanoes()) {
+      const i = this.s.plumeIntel[v.id];
+      if (!i || !this.s.landmarks.includes(v.id)) continue;
+      if (i.rumor || i.day < today) mark(v.x + Math.cos(i.a) * 450, v.y - 70 + Math.sin(i.a) * 450, 'Ash?');
+    }
+  }
+
+  private clearIntelMarks() {
+    for (const t of this.intelMarks) t.destroy();
+    this.intelMarks = [];
   }
 
   private trafficPoints() {
@@ -911,20 +993,51 @@ export class SeaMapScene extends Phaser.Scene {
 
   private drawHarbor(h: HarborDef) {
     const g = this.add.graphics();
-    // pier out into the water
-    g.fillStyle(0x6e4b2a).fillRect(h.x + 20, h.y + 8, 70, 10);
+    // find the nearest open water: the pier points that way, houses sit inland
+    let best = { a: 0, d: 9999 };
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2;
+      for (let d = 0; d < 400; d += 6) {
+        if (!isLand(h.x + Math.cos(a) * d, h.y + Math.sin(a) * d)) {
+          if (d < best.d) best = { a, d };
+          break;
+        }
+      }
+    }
+    const ux = Math.cos(best.a), uy = Math.sin(best.a);
+    const shore = { x: h.x + ux * best.d, y: h.y + uy * best.d };
+    // pier: from a few units inland out over the water, with a boat moored alongside
+    const p0 = { x: shore.x - ux * 8, y: shore.y - uy * 8 };
+    const p1 = { x: shore.x + ux * 80, y: shore.y + uy * 80 };
+    g.lineStyle(12, 0x6e4b2a).lineBetween(p0.x, p0.y, p1.x, p1.y);
+    g.lineStyle(14, 0x6e4b2a).lineBetween(p1.x - uy * 18, p1.y + ux * 18, p1.x + uy * 18, p1.y - ux * 18);
     g.fillStyle(0x4a2f1b);
-    for (let i = 0; i < 4; i++) g.fillRect(h.x + 26 + i * 18, h.y + 18, 4, 8);
-    // houses with red and terracotta roofs
-    const houses = [[-34, -6], [-6, -20], [20, -4], [-20, 14], [8, 12]];
-    houses.forEach(([dx, dy], i) => {
-      g.fillStyle(0x000000, 0.18).fillRect(h.x + dx + 4, h.y + dy + 4, 22, 18);
-      g.fillStyle(0xfdfefe).fillRect(h.x + dx, h.y + dy, 22, 18);
-      g.fillStyle(i % 2 ? 0xc0392b : 0xd35400).fillTriangle(h.x + dx - 3, h.y + dy, h.x + dx + 25, h.y + dy, h.x + dx + 11, h.y + dy - 12);
+    for (let k = 1; k <= 4; k++) {
+      const q = { x: shore.x + ux * k * 18, y: shore.y + uy * k * 18 };
+      g.fillCircle(q.x - uy * 7, q.y + ux * 7, 2.5).fillCircle(q.x + uy * 7, q.y - ux * 7, 2.5);
+    }
+    const boat = { x: shore.x + ux * 50 + uy * 16, y: shore.y + uy * 50 - ux * 16 };
+    g.fillStyle(0xfdf6e3).fillEllipse(boat.x, boat.y, 16, 16);
+    // houses: only on land squares near the town, the closest to the shore first
+    const spots: { x: number; y: number; d: number }[] = [];
+    for (let dx = -70; dx <= 70; dx += 26) {
+      for (let dy = -60; dy <= 60; dy += 24) {
+        const x = h.x - ux * 20 + dx, y = h.y - uy * 20 + dy;
+        const ok = [[0, 0], [12, 0], [-12, 0], [0, 10], [0, -10]].every(([ox, oy]) => isLand(x + ox, y + oy));
+        if (ok) spots.push({ x, y, d: Math.hypot(x - h.x, y - h.y) });
+      }
+    }
+    spots.sort((a, b) => a.d - b.d);
+    spots.slice(0, 7).forEach((sp, i) => {
+      const x = sp.x - 10, y = sp.y - 8;
+      g.fillStyle(0x000000, 0.18).fillRect(x + 4, y + 4, 20, 16);
+      g.fillStyle(0xfdfefe).fillRect(x, y, 20, 16);
+      g.fillStyle(i % 2 ? 0xc0392b : 0xd35400).fillTriangle(x - 3, y, x + 23, y, x + 10, y - 11);
     });
     // flagpole in the town's colour so it matches the chart
-    g.fillStyle(0x2c3e50).fillRect(h.x - 44, h.y - 50, 3, 46);
-    g.fillStyle(h.color).fillTriangle(h.x - 41, h.y - 50, h.x - 41, h.y - 32, h.x - 14, h.y - 41);
+    const f = spots[spots.length > 1 ? 1 : 0] ?? { x: h.x, y: h.y };
+    g.fillStyle(0x2c3e50).fillRect(f.x - 2, f.y - 50, 3, 40);
+    g.fillStyle(h.color).fillTriangle(f.x + 1, f.y - 50, f.x + 1, f.y - 32, f.x + 28, f.y - 41);
     const label = this.add
       .text(h.x, h.y + 34, h.name, { fontFamily: 'Georgia, serif', fontSize: '44px', color: '#fdf6e3' })
       .setOrigin(0.5, 0)
@@ -980,6 +1093,9 @@ export class SeaMapScene extends Phaser.Scene {
       this.chartOpen = false;
       document.body.classList.remove('chart-open');
       this.clearChartNotes();
+      this.clearIntelMarks();
+      this.drawStorms();
+      this.drawPlumes();
       this.plane.setScale(0.7);
       this.range.setVisible(false);
       for (const t of this.harborLabels.values()) t.setScale(1);
@@ -991,6 +1107,10 @@ export class SeaMapScene extends Phaser.Scene {
     this.chartOpen = open;
     if (open) this.drawChartNotes();
     else this.clearChartNotes();
+    this.drawStorms();
+    this.drawPlumes();
+    if (open) this.drawIntelMarks();
+    else this.clearIntelMarks();
     document.body.classList.toggle('chart-open', open);
     const cam = this.cameras.main;
     if (open) cam.stopFollow();

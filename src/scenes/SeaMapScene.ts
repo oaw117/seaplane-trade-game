@@ -29,11 +29,12 @@ import {
   WORLD_WIDTH,
 } from '../data';
 import { logError } from '../errors';
+import { Encounters } from '../encounters';
 import { planeSpeed, fuelMax, sightBonus, paintOf, noteAllPrices, avgPaid, shipProgress, settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
 import { toast, updateHud } from '../ui';
 import { DocksData } from './DocksScene';
 import { windAngleAt } from '../weather';
-import { EVENT_CHECK_EVERY, rollEvent, showEvent } from '../events';
+import { EVENT_CHECK_EVERY, EVENT_CHANCE } from '../events';
 import { DAYS_PER_UNIT, deliverContracts } from '../contracts';
 import { createPlaneIcons, planeIconKey, bakePlayerIcons, playerIconKey } from '../planeIcons';
 import { seaRoute, alongRoute } from '../navigation';
@@ -96,6 +97,7 @@ export class SeaMapScene extends Phaser.Scene {
   private trafficGfx!: Phaser.GameObjects.Graphics;
   private lastWindDay = -1;
   private lastFrame = performance.now();
+  private encounters!: Encounters;
   private redrawTimer = 0;
   private windText = '';
   private dockPoints = new Map<string, { x: number; y: number }>();
@@ -129,6 +131,7 @@ export class SeaMapScene extends Phaser.Scene {
     this.drawPlumes();
     this.drawShips();
     this.trafficGfx = this.add.graphics().setDepth(9);
+    this.encounters = new Encounters(this, () => this.s);
     for (let i = 0; i < 2; i++) this.traffic.push(this.newTraffic('ship', true));
     this.traffic.push(this.newTraffic('plane', true));
     this.lastWindDay = Math.floor(this.s.day);
@@ -435,15 +438,9 @@ export class SeaMapScene extends Phaser.Scene {
     this.sinceEvent += step;
     if (this.sinceEvent < EVENT_CHECK_EVERY || !this.target || this.target.harbor && Phaser.Math.Distance.Between(this.s.x, this.s.y, this.target.x, this.target.y) < 300) return;
     this.sinceEvent = 0;
-    const ev = rollEvent(this.s);
-    if (!ev) return;
-    this.eventOpen = true;
-    showEvent(ev, this.s, (outcome) => {
-      this.eventOpen = false;
-      toast(outcome);
-      updateHud(this.s);
-      save(this.s);
-    });
+    if (Math.random() > EVENT_CHANCE) return;
+    // things now turn up on the sea itself: crates to scoop, flares to answer, pirates to outrun
+    this.encounters.roll(Phaser.Math.Angle.Between(this.s.x, this.s.y, this.target.x, this.target.y));
   }
 
   /** On the chart, list what you know of each town's prices and what your hold would fetch there. */
@@ -711,6 +708,7 @@ export class SeaMapScene extends Phaser.Scene {
       }
     }
     this.moveTraffic(dt);
+    this.encounters.update(dt, this.chartOpen, !!this.s.dockedAt);
   }
 
   /** Storms you can see go on your chart as they are now. */

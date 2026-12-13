@@ -4,7 +4,7 @@ import { addRep } from './contracts';
 import { GameState, cargoCount, cargoMax, fuelMax } from './state';
 
 export const EVENT_CHECK_EVERY = 625; // map units flown between rolls
-export const EVENT_CHANCE = 0.18;
+export const EVENT_CHANCE = 0.3;
 
 export interface SeaEventChoice {
   label: string;

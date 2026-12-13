@@ -69,6 +69,8 @@ export class SeaMapScene extends Phaser.Scene {
   private saveTimer = 0;
   private chartNotes: Phaser.GameObjects.Text[] = [];
   private chartOpen = false;
+  private bingoWarned = false;
+  private marker!: Phaser.GameObjects.Graphics;
   private eventOpen = false;
   private sinceEvent = 0;
   private stormGfx!: Phaser.GameObjects.Graphics;
@@ -156,6 +158,7 @@ export class SeaMapScene extends Phaser.Scene {
       this.plane.setPosition(this.s.x, this.s.y);
       this.drawRoute();
       this.revealAroundPlane();
+      this.checkBingo();
       this.checkDiscoveries();
       this.discoverLandmarksNear(this.s.x, this.s.y, this.revealRadius(), true);
       this.checkMissingShip();
@@ -195,7 +198,10 @@ export class SeaMapScene extends Phaser.Scene {
       }
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
-      if (this.dragStart && !this.dragging) this.onTap(p.worldX, p.worldY);
+      if (this.dragStart && !this.dragging) {
+        const wp = this.cameras.main.getWorldPoint(p.x, p.y);
+        this.onTap(wp.x, wp.y);
+      }
       this.dragStart = null;
     });
     // mouse wheel zoom on PC
@@ -220,11 +226,27 @@ export class SeaMapScene extends Phaser.Scene {
     // fly to the tapped point (or the town) and stop there
     const tx = harbor ? harbor.x : wx;
     const ty = harbor ? harbor.y : wy;
+    const need = fuelNeeded(this.s, Phaser.Math.Distance.Between(this.s.x, this.s.y, tx, ty));
+    if (harbor && need > this.s.fuel) toast(`Bingo fuel! You won't reach ${harbor.name} on what's in the tank.`);
+    else if (!harbor && need + this.fuelToNearestHarbor(tx, ty) > this.s.fuel)
+      toast("Bingo fuel! From there you won't have enough to reach a town.");
+    this.bingoWarned = false;
     this.target = { x: tx, y: ty, harbor: harbor ?? null };
     this.s.dockedAt = null;
     this.plane.rotation = Phaser.Math.Angle.Between(this.s.x, this.s.y, tx, ty) + Math.PI / 2;
     this.updateHeadingReadout();
     this.drawRoute();
+  }
+
+  private checkBingo() {
+    const home = this.nearestKnownHarbor(this.s.x, this.s.y);
+    const needHome = this.fuelToNearestHarbor(this.s.x, this.s.y);
+    const bingo = this.s.fuel <= needHome * 1.1 + 1;
+    document.body.classList.toggle('bingo', bingo);
+    if (bingo && !this.bingoWarned && this.target?.harbor?.id !== home.id) {
+      this.bingoWarned = true;
+      toast(`BINGO FUEL! Turn for ${home.name} now or you'll run dry.`);
+    }
   }
 
   private updateHeadingReadout() {
@@ -775,6 +797,12 @@ export class SeaMapScene extends Phaser.Scene {
   private drawRoute() {
     this.route.clear();
     if (!this.target) return;
+    // a ring and cross where you'll stop
+    if (!this.target.harbor) {
+      this.route.lineStyle(5, 0xfdf6e3, 0.9).strokeCircle(this.target.x, this.target.y, 26);
+      this.route.lineBetween(this.target.x - 14, this.target.y - 14, this.target.x + 14, this.target.y + 14);
+      this.route.lineBetween(this.target.x - 14, this.target.y + 14, this.target.x + 14, this.target.y - 14);
+    }
     this.route.lineStyle(6, 0xfdf6e3, 0.6);
     this.route.lineBetween(this.s.x, this.s.y, this.target.x, this.target.y);
   }

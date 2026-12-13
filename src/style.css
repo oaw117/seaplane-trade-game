@@ -88,3 +88,6 @@ body.in-docks #btn-help { bottom: 76px; }
 
 #wind { background: rgba(11, 61, 92, 0.85); padding: 6px 10px; border-radius: 8px; font-size: 14px; }
 @media (max-width: 480px) { #nav { flex-wrap: wrap; right: 60px; } }
+
+body.bingo #hud-fuel { background: #e74c3c; animation: blink 0.8s infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }

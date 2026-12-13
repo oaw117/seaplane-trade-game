@@ -31,3 +31,7 @@ button.link { background: none; color: #95a5a6; font-size: 12px; padding: 8px 0 
 td button { padding: 6px 10px; margin-left: 2px; }
 .harbor-actions { display: flex; gap: 8px; justify-content: space-between; margin-top: 6px; }
 .harbor-actions button { flex: 1; }
+
+#shy { position: fixed; inset: 0; z-index: 10; background: rgba(11, 61, 92, 0.96); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.shy-card { max-width: 360px; background: #fdf6e3; color: #2c3e50; border-radius: 16px; padding: 20px; text-align: center; }
+.shy-card h2 { margin: 0 0 8px; color: #0b3d5c; }

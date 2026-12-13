@@ -12,3 +12,12 @@ new Phaser.Game({
   },
   scene: [SeaMapScene],
 });
+
+// Friendly "please don't look" screen. Once dismissed on a device, it stays hidden there.
+const SHY_KEY = 'seaplane-shy-dismissed';
+const shy = document.getElementById('shy')!;
+if (localStorage.getItem(SHY_KEY)) shy.remove();
+document.getElementById('btn-shy')?.addEventListener('click', () => {
+  localStorage.setItem(SHY_KEY, '1');
+  shy.remove();
+});

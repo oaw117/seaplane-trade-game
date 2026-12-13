@@ -1,5 +1,7 @@
 # Seaplane trade game (working title)
 
+> **Please don't play or look around yet!** This is a shy work in progress, made public only so it can be hosted. Thanks for understanding.
+
 A trade and exploration game with seaplanes, flying boats and ships, set in a warm 1930s island sea.
 Built with [Phaser](https://phaser.io) and TypeScript; runs in the browser, and will be wrapped for Android with Capacitor.
 

@@ -85,3 +85,6 @@ body.in-docks #btn-help { bottom: 76px; }
 .paid { font-size: 11px; color: #7f8c8d; display: block; }
 .gain { color: #1e8449; font-weight: bold; }
 .loss { color: #c0392b; font-weight: bold; }
+
+#wind { background: rgba(11, 61, 92, 0.85); padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+@media (max-width: 480px) { #nav { flex-wrap: wrap; right: 60px; } }

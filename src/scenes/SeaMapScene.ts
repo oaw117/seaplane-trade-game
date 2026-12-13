@@ -14,6 +14,8 @@ import {
   REVEAL_RADIUS,
   START_REVEAL_RADIUS,
   TOW_FEE,
+  ASH_WEAR_FACTOR,
+  PLUME_LENGTH,
   STORM_COUNT,
   STORM_DRIFT,
   STORM_SPEED_FACTOR,
@@ -72,6 +74,8 @@ export class SeaMapScene extends Phaser.Scene {
   private stormGfx!: Phaser.GameObjects.Graphics;
   private inStorm = false;
   private shipGfx!: Phaser.GameObjects.Graphics;
+  private plumeGfx!: Phaser.GameObjects.Graphics;
+  private inAsh = false;
 
   constructor() {
     super('SeaMap');
@@ -95,6 +99,8 @@ export class SeaMapScene extends Phaser.Scene {
     this.createFog();
     this.stormGfx = this.add.graphics().setDepth(11);
     this.shipGfx = this.add.graphics().setDepth(9);
+    this.plumeGfx = this.add.graphics().setDepth(11);
+    this.drawPlumes();
     this.drawShips();
     while (this.s.storms.length < STORM_COUNT) this.s.storms.push(this.newStorm());
     this.drawStorms();
@@ -137,10 +143,14 @@ export class SeaMapScene extends Phaser.Scene {
       this.s.x += Math.cos(a) * step;
       this.s.y += Math.sin(a) * step;
       this.s.fuel = Math.max(0, this.s.fuel - fuelNeeded(this.s, step));
-      wear(this.s, step * (storm ? STORM_WEAR_FACTOR : 1));
+      const ash = this.inPlume(this.s.x, this.s.y);
+      if (ash && !this.inAsh) toast('Volcanic ash! It grinds at the engine. Get out of the plume.');
+      this.inAsh = ash;
+      wear(this.s, step * (storm ? STORM_WEAR_FACTOR : 1) * (ash ? ASH_WEAR_FACTOR : 1));
       const days = step * DAYS_PER_UNIT;
       this.s.day += days;
       this.moveStorms(days);
+      this.drawPlumes();
       this.drawShips();
       this.maybeEvent(step);
       this.plane.setPosition(this.s.x, this.s.y);
@@ -377,6 +387,55 @@ export class SeaMapScene extends Phaser.Scene {
       g.fillStyle(0xfdfefe).fillRect(x - 12, y - 8, 22, 12);
       g.fillStyle(0xc0392b).fillRect(x + 2, y - 18, 7, 12);
     }
+  }
+
+  // ---- wind and volcanic ash ----
+
+  /** Wind direction (radians, the way it blows toward). It swings slowly from day to day. */
+  private windAngle() {
+    const d = this.s.day;
+    return Math.PI * 0.25 + Math.sin(d * 0.9) * 1.6 + Math.sin(d * 0.37 + 1) * 1.2;
+  }
+
+  private volcanoes() {
+    return LANDMARKS.filter((l) => l.kind === 'volcano');
+  }
+
+  /** Is this point inside a volcano's ash plume? */
+  private inPlume(x: number, y: number) {
+    const a = this.windAngle();
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    for (const v of this.volcanoes()) {
+      const vx = x - v.x;
+      const vy = y - (v.y - 70);
+      const along = vx * dx + vy * dy;
+      if (along < 0 || along > PLUME_LENGTH) continue;
+      const across = Math.abs(vx * -dy + vy * dx);
+      if (across < 40 + along * 0.35) return true;
+    }
+    return false;
+  }
+
+  /** Grey ash plumes streaming downwind from each volcano. */
+  private drawPlumes() {
+    const g = this.plumeGfx.clear();
+    const a = this.windAngle();
+    for (const v of this.volcanoes()) {
+      for (let i = 0; i < 14; i++) {
+        const along = (i / 13) * PLUME_LENGTH;
+        const r = 40 + along * 0.35;
+        const wobble = Math.sin(i * 1.7) * r * 0.2;
+        const x = v.x + Math.cos(a) * along - Math.sin(a) * wobble;
+        const y = v.y - 70 + Math.sin(a) * along + Math.cos(a) * wobble;
+        g.fillStyle(i % 2 ? 0x7f8c8d : 0x5d6d7e, 0.32 - i * 0.015).fillCircle(x, y, r);
+      }
+    }
+    const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const toDeg = (Phaser.Math.RadToDeg(a) + 90 + 360) % 360;
+    const fromName = names[Math.round(((toDeg + 180) % 360) / 45) % 8];
+    const el = document.getElementById('wind');
+    if (el) el.textContent = `Wind from the ${fromName}`;
   }
 
   // ---- weather ----

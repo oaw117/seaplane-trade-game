@@ -68,7 +68,7 @@ export const HARBORS: HarborDef[] = [
     id: 'halcyon',
     name: 'Port Halcyon',
     blurb: 'The busiest port on Crescent Island, with a seaplane hangar and a crowded market.',
-    x: S(380),
+    x: 620, // on land, on the inner shore
     y: S(1415),
     color: 0xe74c3c,
     startsKnown: true,
@@ -82,8 +82,8 @@ export const HARBORS: HarborDef[] = [
     id: 'coral',
     name: 'Coral Bay',
     blurb: 'A fishing town at the tip of Crescent Island. Boats come in loaded every morning.',
-    x: S(812),
-    y: S(1640),
+    x: 1300, // on the southern arm of the crescent
+    y: 3440,
     color: 0x3498db,
     startsKnown: true,
     hangar: { hold: [1, 2, 3], aircraft: [1] },
@@ -311,3 +311,6 @@ export const MAX_PILOTS = 3;
 /** Cargo ships: slow but carry a lot. Bought at a shipyard and run on a fixed route. */
 export const SHIP = { name: 'coastal steamer', cost: 1500, wage: 20, crates: 20, daysPerRoundTrip: 4, maxShips: 3 };
 export const SHIPYARDS = ['halcyon', 'coral'];
+
+export const PLUME_LENGTH = 900; // how far volcanic ash streams downwind
+export const ASH_WEAR_FACTOR = 8; // ash wrecks engines fast

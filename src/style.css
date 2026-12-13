@@ -113,3 +113,15 @@ button.primary { background: linear-gradient(180deg, #d0453a, #a93226); }
 .docks-arrow.right { right: 10px; --dx: 5px; }
 @keyframes nudge { 0%, 100% { transform: translateY(-50%); } 50% { transform: translate(var(--dx), -50%); } }
 .docks-arrow:active { transform: translateY(-50%) scale(.94); }
+
+#chart-popup { position: fixed; z-index: 4; width: min(340px, 92vw); background: linear-gradient(180deg, #fdf6e3, #f6ead0);
+  color: #2c3e50; border: 2px solid #c9a227; border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: 13px; }
+#chart-popup h3 { margin: 0 0 6px; color: #0b3d5c; font-variant: small-caps; letter-spacing: 1px; font-size: 17px; border-bottom: 1px dashed #c9a227; padding-bottom: 3px; }
+#chart-popup table { width: 100%; border-collapse: collapse; }
+#chart-popup th { font-weight: normal; color: #7f8c8d; font-size: 11px; text-align: left; padding: 2px 4px; }
+#chart-popup td { padding: 3px 4px; border-top: 1px solid #e8dcc0; }
+#chart-popup .num { text-align: right; font-weight: bold; }
+#chart-popup .age { text-align: right; color: #7f8c8d; font-size: 11px; white-space: nowrap; }
+#chart-popup tr.rumor td { font-style: italic; color: #7f6a3a; }
+#chart-popup p { margin: 6px 0 0; }
+#chart-popup .muted { color: #95a5a6; font-size: 11px; }

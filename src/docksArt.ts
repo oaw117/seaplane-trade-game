@@ -259,7 +259,7 @@ export function buildingSvg(loc: string, w: number, h: number, wall: number, roo
     p.push(`<rect x="${cx - 24}" y="${B - 88}" width="48" height="88" rx="3" fill="#5a3b25" ${st}/>`);
     p.push(`<rect x="${cx - 16}" y="${B - 80}" width="32" height="34" fill="#6d4a30" stroke="${OUTLINE}" stroke-width="1.5"/>`);
     p.push(`<circle cx="${cx + 14}" cy="${B - 40}" r="3.5" fill="#f5b041"/>`);
-    const wins = w >= 170 ? [L + 20, R - 64] : [L + 18];
+    const wins = loc === 'fuel' ? [] : w >= 170 ? [L + 20, R - 64] : [L + 18];
     for (const wx of wins) {
       // windows sit below an awning, never on top of it
       const wy = shape === 'awning' ? T + 74 : T + 34;

@@ -35,6 +35,7 @@ import { windAngleAt } from '../weather';
 import { EVENT_CHECK_EVERY, rollEvent, showEvent } from '../events';
 import { DAYS_PER_UNIT, deliverContracts } from '../contracts';
 import { createPlaneIcons, planeIconKey } from '../planeIcons';
+import { seaRoute, alongRoute } from '../navigation';
 
 // Top-down sea chart under fog. Tap a town (or open water) to fly there; the fog clears as you fly.
 // Everything is placeholder shapes until real art arrives.
@@ -58,7 +59,7 @@ interface Target {
 
 /** Other pilots fly the same aircraft you can buy, kitted out for range, and only hop between towns they can reach. */
 const NPC_RANGE: Record<string, number> = { gull: 1600, pelican: 2200, clipper: 3000 };
-type Traffic = { kind: 'ship' | 'plane'; x: number; y: number; tx: number; ty: number; speed: number; color: number; ac?: string; img?: Phaser.GameObjects.Image };
+type Traffic = { kind: 'ship' | 'plane'; x: number; y: number; tx: number; ty: number; speed: number; color: number; ac?: string; img?: Phaser.GameObjects.Image; path?: { x: number; y: number }[] };
 
 /** How far you can see weather from the cockpit, in map units. */
 const SIGHT = 900;
@@ -123,8 +124,8 @@ export class SeaMapScene extends Phaser.Scene {
     this.drawPlumes();
     this.drawShips();
     this.trafficGfx = this.add.graphics().setDepth(9);
-    for (let i = 0; i < 5; i++) this.traffic.push(this.newTraffic('ship', true));
-    for (let i = 0; i < 3; i++) this.traffic.push(this.newTraffic('plane', true));
+    for (let i = 0; i < 2; i++) this.traffic.push(this.newTraffic('ship', true));
+    this.traffic.push(this.newTraffic('plane', true));
     this.lastWindDay = Math.floor(this.s.day);
     while (this.s.storms.length < STORM_COUNT) this.s.storms.push(this.newStorm());
     this.drawStorms();
@@ -218,6 +219,10 @@ export class SeaMapScene extends Phaser.Scene {
       this.dragging = false;
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (this.chartOpen && !p.isDown && !(p as unknown as { wasTouch: boolean }).wasTouch) {
+        const w = this.cameras.main.getWorldPoint(p.x, p.y);
+        this.showChartNoteNear(w.x, w.y, false);
+      }
       if (!this.dragStart || !p.isDown) return;
       const dx = p.x - this.dragStart.x;
       const dy = p.y - this.dragStart.y;
@@ -243,7 +248,10 @@ export class SeaMapScene extends Phaser.Scene {
   }
 
   private onTap(wx: number, wy: number) {
-    if (this.chartOpen) return;
+    if (this.chartOpen) {
+      this.showChartNoteNear(wx, wy, true);
+      return;
+    }
 
     const harbor = HARBORS.find(
       (h) =>
@@ -388,52 +396,69 @@ export class SeaMapScene extends Phaser.Scene {
   }
 
   /** On the chart, list what you know of each town's prices and what your hold would fetch there. */
+  private popupFor: string | null = null;
+
+  /** On the chart, prices stay hidden until you hover over or tap a town. */
   private drawChartNotes() {
     this.clearChartNotes();
-    const names = Object.fromEntries(GOODS.map((g) => [g.id, g.name]));
-    for (const h of HARBORS) {
-      if (!this.s.known.includes(h.id)) continue;
-      const seen = this.s.seen[h.id];
-      const lines: string[] = [];
-      if (!seen) lines.push('Prices unknown');
-      else {
-        const entries = Object.entries(seen);
-        const local = entries.filter(([g]) => h.produces.includes(g as never)).map(([g, v]) => `${names[g]} $${v.p}${v.rumor ? '?' : ''}`);
-        const pays = entries
-          .filter(([g]) => !h.produces.includes(g as never))
-          .sort((a, b) => b[1].p / (GOODS_BASE[a[0]] ?? 1) - a[1].p / (GOODS_BASE[b[0]] ?? 1))
-          .slice(0, 3)
-          .map(([g, v]) => `${names[g]} $${v.p}${v.rumor ? '?' : ''}`);
-        if (local.length) lines.push(`Sells: ${local.join(', ')}`);
-        if (pays.length) lines.push(`Pays well: ${pays.join(', ')}`);
-        let value = 0;
-        for (const g of GOODS) {
-          const n = this.s.cargo[g.id];
-          if (n > 0 && !h.produces.includes(g.id) && seen[g.id]) value += n * seen[g.id].p;
-        }
-        if (value > 0) lines.push(`Your hold: ~$${value}`);
-        const days = Math.floor(this.s.day) - Math.max(...entries.map(([, v]) => v.day));
-        const rumor = entries.some(([, v]) => v.rumor);
-        lines.push(rumor ? '(? = rumor, may be wrong)' : days === 0 ? '(seen today)' : `(seen ${days} day${days > 1 ? 's' : ''} ago)`);
-      }
-      const t = this.add
-        .text(h.x, h.y + 110, lines.join('\n'), {
-          fontFamily: 'Georgia, serif',
-          fontSize: '78px',
-          color: '#0b3d5c',
-          backgroundColor: 'rgba(253,246,227,0.88)',
-          padding: { x: 14, y: 8 },
-          align: 'center',
-        })
-        .setOrigin(0.5, 0)
-        .setDepth(13);
-      this.chartNotes.push(t);
+  }
+
+  /** A tidy price table for one town, built from what you've seen or heard. */
+  private priceTableHtml(h: HarborDef) {
+    const today = Math.floor(this.s.day);
+    const seen = this.s.seen[h.id] ?? {};
+    const age = (v: { day: number; rumor: boolean }) => {
+      const d = today - v.day;
+      const when = d <= 0 ? 'today' : `${d}d ago`;
+      return v.rumor ? `rumor · ${when}` : when;
+    };
+    const row = (g: (typeof GOODS)[number], kind: string) => {
+      const v = seen[g.id];
+      const n = this.s.cargo[g.id];
+      const price = v ? `$${v.p}${v.rumor ? '?' : ''}` : '—';
+      return `<tr class="${v?.rumor ? 'rumor' : ''}"><td>${g.name}${n > 0 && kind === 'Buys' ? ` <small>(you have ${n})</small>` : ''}</td><td>${kind}</td><td class="num">${price}</td><td class="age">${v ? age(v) : 'unknown'}</td></tr>`;
+    };
+    const sells = GOODS.filter((g) => h.produces.includes(g.id));
+    const buys = GOODS.filter((g) => !h.produces.includes(g.id));
+    let value = 0;
+    for (const g of buys) if (this.s.cargo[g.id] > 0 && seen[g.id]) value += this.s.cargo[g.id] * seen[g.id].p;
+    return `<h3>${h.name}</h3><table><thead><tr><th>Good</th><th></th><th class="num">Price</th><th class="age">Info</th></tr></thead><tbody>${sells.map((g) => row(g, 'Sells')).join('')}${buys.map((g) => row(g, 'Buys')).join('')}</tbody></table>${value > 0 ? `<p>Your hold would fetch about <b>$${value}</b> here.</p>` : ''}<p class="muted">? = heard as a rumor, may be wrong.</p>`;
+  }
+
+  /** Show the price table for the town nearest a chart point, if one is close. */
+  private showChartNoteNear(wx: number, wy: number, toggle: boolean) {
+    const cam = this.cameras.main;
+    const r = Math.max(220, 40 / cam.zoom);
+    const h = HARBORS.find((x) => this.s.known.includes(x.id) && Phaser.Math.Distance.Between(wx, wy, x.x, x.y) < r);
+    const el = document.getElementById('chart-popup')!;
+    if (!h) {
+      if (toggle) this.hidePopup();
+      else if (this.popupFor && !el.matches(':hover')) this.hidePopup();
+      return;
     }
+    if (toggle && this.popupFor === h.id) return this.hidePopup();
+    if (this.popupFor === h.id) return;
+    this.popupFor = h.id;
+    el.innerHTML = this.priceTableHtml(h);
+    el.classList.remove('hidden');
+    const sx = (h.x - cam.worldView.x) * cam.zoom;
+    const sy = (h.y - cam.worldView.y) * cam.zoom;
+    const w = el.offsetWidth, ht = el.offsetHeight;
+    const left = Math.min(window.innerWidth - w - 8, Math.max(8, sx - w / 2));
+    const top = sy + 30 + ht < window.innerHeight - 60 ? sy + 30 : Math.max(50, sy - 30 - ht);
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }
+
+  private hidePopup() {
+    this.popupFor = null;
+    document.getElementById('chart-popup')?.classList.add('hidden');
   }
 
   private clearChartNotes() {
     for (const t of this.chartNotes) t.destroy();
     this.chartNotes = [];
+    this.hidePopup();
   }
 
   /** Your cargo ships, steaming along their routes (under the fog, like everything else). */
@@ -443,9 +468,10 @@ export class SeaMapScene extends Phaser.Scene {
       const a = HARBORS.find((h) => h.id === sh.from)!;
       const b = HARBORS.find((h) => h.id === sh.to)!;
       const t = shipProgress(this.s, sh);
-      const x = a.x + (b.x - a.x) * t;
-      const y = a.y + (b.y - a.y) * t;
-      g.lineStyle(3, 0xfdf6e3, 0.25).lineBetween(a.x, a.y, b.x, b.y);
+      const pa = this.dockPoint(a), pb = this.dockPoint(b);
+      const route = seaRoute(pa.x, pa.y, pb.x, pb.y);
+      const { x, y } = alongRoute(route, t);
+      g.lineStyle(3, 0xfdf6e3, 0.25).strokePoints(route.map((p) => new Phaser.Math.Vector2(p.x, p.y)));
       g.fillStyle(0x2c3e50).fillEllipse(x, y, 60, 22);
       g.fillStyle(0xfdfefe).fillRect(x - 12, y - 8, 22, 12);
       g.fillStyle(0xc0392b).fillRect(x + 2, y - 18, 7, 12);
@@ -680,18 +706,27 @@ export class SeaMapScene extends Phaser.Scene {
 
   private newTraffic(kind: 'ship' | 'plane', anywhere = false, prev?: Traffic): Traffic {
     if (kind === 'plane') return this.newPlaneTraffic(anywhere, prev);
-    const pts = this.trafficPoints();
-    const from = Phaser.Utils.Array.GetRandom(pts);
+    // ships ply between town piers, steering round any land in the way
+    const pts = HARBORS.map((h) => this.dockPoint(h));
+    const from = prev ? pts.reduce((b, p) => (Phaser.Math.Distance.Between(p.x, p.y, prev.x, prev.y) < Phaser.Math.Distance.Between(b.x, b.y, prev.x, prev.y) ? p : b), pts[0]) : Phaser.Utils.Array.GetRandom(pts);
     let to = Phaser.Utils.Array.GetRandom(pts);
     while (to === from) to = Phaser.Utils.Array.GetRandom(pts);
-    const k = anywhere ? Math.random() : 0;
-    const colors = kind === 'ship' ? [0x8e5a3c, 0x2c3e50, 0x7b241c, 0xf0e6d2] : [0xf4d03f, 0x2e86c1, 0x27ae60, 0xd35400];
+    const route = seaRoute(from.x, from.y, to.x, to.y).slice();
+    // a ship already at sea when you arrive starts somewhere along its leg
+    const k = anywhere ? Math.floor(Math.random() * (route.length - 1)) : 0;
+    const a0 = route[k], a1 = route[k + 1] ?? to;
+    const u = anywhere ? Math.random() : 0;
+    const start = { x: a0.x + (a1.x - a0.x) * u, y: a0.y + (a1.y - a0.y) * u };
+    route.splice(0, k + 1);
+    const next = route.shift() ?? to;
+    const colors = [0x8e5a3c, 0x2c3e50, 0x7b241c, 0xf0e6d2];
     return {
       kind,
-      x: from.x + (to.x - from.x) * k,
-      y: from.y + (to.y - from.y) * k,
-      tx: to.x,
-      ty: to.y,
+      path: route,
+      x: start.x,
+      y: start.y,
+      tx: next.x,
+      ty: next.y,
       speed: kind === 'ship' ? 25 + Math.random() * 15 : 110 + Math.random() * 60,
       color: Phaser.Utils.Array.GetRandom(colors),
     };
@@ -729,7 +764,13 @@ export class SeaMapScene extends Phaser.Scene {
     const move = !this.chartOpen;
     this.traffic = this.traffic.map((v) => {
       const d = Phaser.Math.Distance.Between(v.x, v.y, v.tx, v.ty);
-      if (d < 20) return this.newTraffic(v.kind, false, v);
+      if (d < 20) {
+        const nxt = v.path?.shift();
+        if (nxt) {
+          v.tx = nxt.x;
+          v.ty = nxt.y;
+        } else return this.newTraffic(v.kind, false, v);
+      }
       const a = Phaser.Math.Angle.Between(v.x, v.y, v.tx, v.ty);
       if (move) {
         v.x += Math.cos(a) * v.speed * dt;

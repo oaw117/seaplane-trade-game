@@ -141,6 +141,26 @@ export const HARBORS: HarborDef[] = [
   },
 ];
 
+/** Towns hug the shoreline: slide each one along to sit just inside the beach nearest open water. */
+for (const h of HARBORS) {
+  let best = { a: 0, d: 9999 };
+  for (let k = 0; k < 64; k++) {
+    const a = (k / 64) * Math.PI * 2;
+    for (let dd = 0; dd < 600; dd += 4) {
+      if (!isLand(h.x + Math.cos(a) * dd, h.y + Math.sin(a) * dd)) {
+        if (dd < best.d) best = { a, d: dd };
+        break;
+      }
+    }
+  }
+  const inland = 34;
+  if (best.d > inland) {
+    h.x = Math.round(h.x + Math.cos(best.a) * (best.d - inland));
+    h.y = Math.round(h.y + Math.sin(best.a) * (best.d - inland));
+  }
+}
+
+
 export const PLANE = {
   name: 'Old Gull',
   speed: 200, // world units per second

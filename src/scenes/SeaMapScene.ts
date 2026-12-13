@@ -43,7 +43,7 @@ import { seaRoute, alongRoute } from '../navigation';
 const SEA = 0x1d6fa3;
 const LAND = 0xe9d8a6;
 const LAND_EDGE = 0xa9915a;
-const HARBOR_TAP_RADIUS = 110;
+const HARBOR_TAP_RADIUS = 70; // tap right on the town's houses to land; anywhere else is open water
 const TAP_SLOP = 12;
 // typical prices, used to judge which goods a town pays well for
 const GOODS_BASE: Record<string, number> = { fish: 10, crabs: 16, coconuts: 9, bananas: 10, pearls: 80, supplies: 20, rum: 28 };
@@ -254,10 +254,7 @@ export class SeaMapScene extends Phaser.Scene {
     }
 
     const harbor = HARBORS.find(
-      (h) =>
-        this.s.known.includes(h.id) &&
-        (Phaser.Math.Distance.Between(wx, wy, h.x, h.y) < HARBOR_TAP_RADIUS ||
-          Phaser.Math.Distance.Between(wx, wy, this.dockPoint(h).x, this.dockPoint(h).y) < HARBOR_TAP_RADIUS),
+      (h) => this.s.known.includes(h.id) && Phaser.Math.Distance.Between(wx, wy, h.x, h.y) < HARBOR_TAP_RADIUS,
     );
     if (harbor && harbor.id === this.s.dockedAt && !this.target) {
       this.openHarbor(harbor.id);

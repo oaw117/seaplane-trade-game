@@ -7,6 +7,7 @@ import {
   PILOT_WAGE,
   MAX_PILOTS,
   WORKSHOPS,
+  CREW_ENABLED,
   ENGINES,
   OPTICS,
   PAINTS,
@@ -161,7 +162,11 @@ export function newGame(): GameState {
 export function load(): GameState {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) return { ...newGame(), ...(JSON.parse(raw) as Partial<GameState>) }; // fill in fields added since the save was made
+    if (raw) {
+      const s: GameState = { ...newGame(), ...(JSON.parse(raw) as Partial<GameState>) }; // fill in fields added since the save was made
+      if (!CREW_ENABLED) s.crew = []; // crew is switched off for now
+      return s;
+    }
   } catch {
     // corrupted save: start fresh
   }

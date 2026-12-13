@@ -356,6 +356,9 @@ export const WORKSHOPS: Record<string, { name: string; good: GoodId; perDay: num
 /** The harbor master's first job at the starting town. */
 export const STARTER_QUEST = { town: 'halcyon', good: 'fish' as GoodId, count: 3, from: 'Coral Bay' };
 
+/** Crew is switched off for now. Set this to true to bring the tavern crew back. */
+export const CREW_ENABLED = false;
+
 /** Crew you can hire at the tavern. Each costs a signing fee and a daily wage. */
 export const CREW: Record<string, { name: string; role: string; perk: string; fee: number; wage: number }> = {
   mechanic: { name: 'Rosa', role: 'Mechanic', perk: 'Halves wear on the plane.', fee: 250, wage: 6 },

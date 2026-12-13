@@ -32,7 +32,7 @@ Then open the address it prints (on your phone too, if it's on the same Wi-Fi).
 - Read the notice boards for missing ships. Hints only give landmarks, compass headings and the direction the ship was going (north is up). Fly close to the right spot to find it and collect the reward.
 - The harbor master posts delivery jobs (mail, passengers, medicine, machinery) with deadlines. Flying passes the days. Deliver on time to build your standing with each town, which brings better prices and bigger jobs.
 - Each town needs a particular good and pays extra for it. Bring enough and the town grows (village, town, busy port, island capital), bringing more jobs and standing.
-- Hire crew at the tavern (a mechanic, a navigator, a quartermaster), each with a perk and a daily wage, and hire pilots to fly trade routes that send you profit.
+- Hire pilots to fly trade routes that send you profit.
 - Buy coastal steamers at the Port Halcyon and Coral Bay shipyards (harbor master's office). They haul 20 crates on a fixed route and you can watch them steam along on the map.
 - Things happen over open water: floating cargo, distress flares, sky pirates, tailwinds and bird strikes.
 - Production shares: do the Port Halcyon harbor master's first job (3 fish from Coral Bay) to earn a share in the rum distillery. Other towns sell shares in their local goods. Each share sets aside a small trickle of crates for you to collect from the market, a top-up rather than a replacement for buying.

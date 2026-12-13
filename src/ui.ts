@@ -1,5 +1,5 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
-import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, TOWN_SIZES, WORKSHOPS, ENGINES, OPTICS, PAINTS, PAINT_COST, HOLDS, TANKS, STARTER_QUEST, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
+import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, TOWN_SIZES, WORKSHOPS, CREW_ENABLED, ENGINES, OPTICS, PAINTS, PAINT_COST, HOLDS, TANKS, STARTER_QUEST, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
 import { weatherRumors, gossipRand } from './weather';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
@@ -238,7 +238,7 @@ function renderPanel() {
         toast(`You sleep in a creaky bed above the bar. It's day ${Math.floor(s.day)}.`);
         act(null);
       }, s.money < WAIT_FEE));
-      body.append(para('Let the wind change or a storm blow over. Your crew and pilots still draw wages.', 'muted'));
+      body.append(para('Let the wind change or a storm blow over. Your pilots and ships still draw wages.', 'muted'));
       const boosted = s.rumBoost === `${h.id}:${Math.floor(s.day)}`;
       for (const tip of priceTips(s, h.id, boosted ? 5 : 2)) body.append(para(`&ldquo;${tip}&rdquo;`, 'rumor'));
       if (boosted) {
@@ -266,9 +266,9 @@ function renderPanel() {
         el.textContent = t;
         body.append(el);
       };
-      h3('Crew for hire');
+      if (CREW_ENABLED) h3('Crew for hire');
       body.append(para(`Wages are paid each day. Current daily wages: $${dailyWages(s)}.`, 'muted'));
-      for (const [id, c] of Object.entries(CREW)) {
+      for (const [id, c] of CREW_ENABLED ? Object.entries(CREW) : []) {
         const div = document.createElement('div');
         div.className = 'notice';
         div.innerHTML = `<b>${c.name}, ${c.role}</b><br>${c.perk} $${c.fee} to sign, $${c.wage} a day.`;

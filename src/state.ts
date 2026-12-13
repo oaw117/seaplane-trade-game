@@ -7,6 +7,7 @@ import {
   PILOT_WAGE,
   MAX_PILOTS,
   WORKSHOPS,
+  MAP_SCALE,
   CREW_ENABLED,
   ENGINES,
   OPTICS,
@@ -65,6 +66,7 @@ export interface GameState {
   activeQuest: string | null;
   doneQuests: string[];
   starterDone: boolean;
+  mapScale: number;
   engineLevel: number;
   opticsLevel: number;
   paint: string;
@@ -151,6 +153,7 @@ export function newGame(): GameState {
     activeQuest: null,
     doneQuests: [],
     starterDone: false,
+    mapScale: MAP_SCALE,
     engineLevel: 0,
     opticsLevel: 0,
     paint: 'red',
@@ -165,6 +168,16 @@ export function load(): GameState {
     if (raw) {
       const s: GameState = { ...newGame(), ...(JSON.parse(raw) as Partial<GameState>) }; // fill in fields added since the save was made
       if (!CREW_ENABLED) s.crew = []; // crew is switched off for now
+      const old = (JSON.parse(raw) as Partial<GameState>).mapScale ?? 2;
+      if (old !== MAP_SCALE) {
+        const k = MAP_SCALE / old;
+        s.x *= k;
+        s.y *= k;
+        s.revealed = s.revealed.map(([x, y]) => [Math.round(x * k), Math.round(y * k)] as [number, number]);
+        s.storms = s.storms.map((st) => ({ ...st, x: st.x * k, y: st.y * k }));
+        s.stormIntel = s.stormIntel.map((m) => ({ ...m, x: m.x * k, y: m.y * k }));
+        s.mapScale = MAP_SCALE;
+      }
       return s;
     }
   } catch {
@@ -458,8 +471,8 @@ export function settleDays(s: GameState): string | null {
   s.lastSettledDay = today;
   let income = 0;
   for (const p of s.pilots) {
-    // a round trip takes a pilot about two days, so they make half a delivery per day
-    const profit = ((s.prices[p.to][p.good] - s.prices[p.from][p.good] * BUY_MARKUP) * PILOT_CRATES * days) / 2;
+    // a round trip takes a hired pilot about three days
+    const profit = ((s.prices[p.to][p.good] - s.prices[p.from][p.good] * BUY_MARKUP) * PILOT_CRATES * days) / 3;
     p.earned += Math.round(profit);
     income += profit;
   }

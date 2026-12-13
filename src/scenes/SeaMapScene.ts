@@ -58,7 +58,7 @@ interface Target {
 }
 
 /** Other pilots fly the same aircraft you can buy, kitted out for range, and only hop between towns they can reach. */
-const NPC_RANGE: Record<string, number> = { gull: 1600, pelican: 2200, clipper: 3000 };
+const NPC_RANGE: Record<string, number> = { gull: 2000, pelican: 2750, clipper: 3750 };
 type Traffic = { kind: 'ship' | 'plane'; x: number; y: number; tx: number; ty: number; speed: number; color: number; ac?: string; img?: Phaser.GameObjects.Image; path?: { x: number; y: number }[] };
 
 /** How far you can see weather from the cockpit, in map units. */
@@ -94,6 +94,9 @@ export class SeaMapScene extends Phaser.Scene {
   private traffic: Traffic[] = [];
   private trafficGfx!: Phaser.GameObjects.Graphics;
   private lastWindDay = -1;
+  private lastFrame = performance.now();
+  private redrawTimer = 0;
+  private windText = '';
   private dockPoints = new Map<string, { x: number; y: number }>();
   private intelMarks: Phaser.GameObjects.Text[] = [];
   private intelTimer = 0;
@@ -158,10 +161,13 @@ export class SeaMapScene extends Phaser.Scene {
     save(this.s);
   }
 
-  update(_time: number, deltaMs: number) {
-    if (!this.eventOpen) this.ambient(deltaMs / 1000);
+  update() {
+    // Phaser caps each frame's delta, so on a slow device the plane would crawl. Use the real clock instead.
+    const now = performance.now();
+    const dt = Math.min(0.1, Math.max(0, (now - this.lastFrame) / 1000));
+    this.lastFrame = now;
+    if (!this.eventOpen) this.ambient(dt);
     if (!this.target || this.chartOpen || this.eventOpen) return;
-    const dt = deltaMs / 1000;
     const dist = Phaser.Math.Distance.Between(this.s.x, this.s.y, this.target.x, this.target.y);
     const storm = this.stormAt(this.s.x, this.s.y);
     if (storm && !this.inStorm) toast('Into the storm! Rough air slows you down and batters the plane.');
@@ -255,7 +261,14 @@ export class SeaMapScene extends Phaser.Scene {
     }
 
     const harbor = HARBORS.find(
-      (h) => this.s.known.includes(h.id) && Phaser.Math.Distance.Between(wx, wy, h.x, h.y) < HARBOR_TAP_RADIUS,
+      (h) => {
+        if (!this.s.known.includes(h.id)) return false;
+        if (Phaser.Math.Distance.Between(wx, wy, h.x, h.y) < HARBOR_TAP_RADIUS) return true;
+        // tapping a town's pier lands there too, unless you're already tied up at it
+        const dp = this.dockPoint(h);
+        const atPier = Phaser.Math.Distance.Between(this.s.x, this.s.y, dp.x, dp.y) < 30;
+        return !atPier && Phaser.Math.Distance.Between(wx, wy, dp.x, dp.y) < HARBOR_TAP_RADIUS;
+      },
     );
     if (harbor && harbor.id === this.s.dockedAt && !this.target) {
       this.openHarbor(harbor.id);
@@ -556,7 +569,8 @@ export class SeaMapScene extends Phaser.Scene {
     const fromName = names[Math.round(((toDeg + 180) % 360) / 45) % 8];
     const el = document.getElementById('wind');
     const arrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
-    if (el) el.textContent = `Wind from the ${fromName} ${arrows[Math.round(toDeg / 45) % 8]}`;
+    const text = `Wind from the ${fromName} ${arrows[Math.round(toDeg / 45) % 8]}`;
+    if (el && text !== this.windText) el.textContent = this.windText = text;
   }
 
   // ---- weather ----
@@ -652,8 +666,12 @@ export class SeaMapScene extends Phaser.Scene {
       }
     }
     if (!this.chartOpen) {
-      this.drawStorms();
-      this.drawPlumes();
+      this.redrawTimer += dt;
+      if (this.redrawTimer > 0.1) {
+        this.redrawTimer = 0;
+        this.drawStorms();
+        this.drawPlumes();
+      }
       this.intelTimer += dt;
       if (this.intelTimer > 0.5) {
         this.intelTimer = 0;

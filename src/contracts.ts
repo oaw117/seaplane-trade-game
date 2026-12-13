@@ -19,7 +19,7 @@ export const CONTRACT_LABEL: Record<Contract['kind'], string> = {
   machinery: 'crates of machinery',
 };
 
-export const DAYS_PER_UNIT = 1 / 1000; // one day per 1000 map units flown
+export const DAYS_PER_UNIT = 1 / 2000; // one day per 2000 map units flown (longer days)
 const PAY_PER_UNIT_DISTANCE = 0.022; // dollars per crate per map unit
 const KINDS: Contract['kind'][] = ['mail', 'passengers', 'medicine', 'machinery'];
 

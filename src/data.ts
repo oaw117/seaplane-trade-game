@@ -2,7 +2,7 @@
 // Map layout follows Matthew's sketch (1920x1920), scaled up by MAP_SCALE so oceans feel big.
 // All names are invented placeholders, not real places.
 
-export const MAP_SCALE = 2;
+export const MAP_SCALE = 2.5; // was 2; bumped 25% so crossings take longer
 const S = (v: number) => v * MAP_SCALE;
 
 export const WORLD_WIDTH = S(1920);
@@ -75,7 +75,7 @@ export const HARBORS: HarborDef[] = [
     id: 'halcyon',
     name: 'Port Halcyon',
     blurb: 'The busiest port on Crescent Island, with a seaplane hangar and a crowded market.',
-    x: 620, // on land, on the inner shore
+    x: S(310), // on land, on the inner shore
     y: S(1415),
     color: 0xe74c3c,
     startsKnown: true,
@@ -89,8 +89,8 @@ export const HARBORS: HarborDef[] = [
     id: 'coral',
     name: 'Coral Bay',
     blurb: 'A fishing town at the tip of Crescent Island. Boats come in loaded every morning.',
-    x: 1300, // on the southern arm of the crescent
-    y: 3440,
+    x: S(650), // on the southern arm of the crescent
+    y: S(1720),
     color: 0x3498db,
     startsKnown: true,
     hangar: { hold: [1, 2, 3], aircraft: [1] },
@@ -164,8 +164,8 @@ for (const h of HARBORS) {
 export const PLANE = {
   name: 'Old Gull',
   speed: 200, // world units per second
-  fuelPerUnit: 1 / 22, // fuel burned per world unit flown
-  wearPerUnit: 1 / 250, // condition lost per world unit flown (about 4% per short hop)
+  fuelPerUnit: 1 / 27.5, // fuel burned per world unit flown (scaled with the map so the same tanks reach the same towns)
+  wearPerUnit: 1 / 650, // condition lost per world unit flown (a gentle wear in normal flight)
 };
 
 export interface Upgrade {
@@ -368,8 +368,8 @@ export const CREW: Record<string, { name: string; role: string; perk: string; fe
 
 /** Hired pilots fly your old aircraft on a fixed trade route and send home the profit. */
 export const PILOT_FEE = 500;
-export const PILOT_WAGE = 15; // per day
-export const PILOT_CRATES = 4; // per round trip
+export const PILOT_WAGE = 20; // per day
+export const PILOT_CRATES = 3; // per round trip
 export const MAX_PILOTS = 3;
 
 /** Cargo ships: slow but carry a lot. Bought at a shipyard and run on a fixed route. */

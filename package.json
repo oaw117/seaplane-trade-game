@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc && vite build",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "check:move": "node tests/move-check.cjs"
   },
   "dependencies": {
     "phaser": "^4.3.0"

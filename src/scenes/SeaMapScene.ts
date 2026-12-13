@@ -25,6 +25,7 @@ import {
 import { shipProgress, settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
 import { toast, updateHud } from '../ui';
 import { DocksData } from './DocksScene';
+import { EVENT_CHECK_EVERY, rollEvent, showEvent } from '../events';
 import { DAYS_PER_UNIT, deliverContracts } from '../contracts';
 import { createPlaneIcons, planeIconKey } from '../planeIcons';
 
@@ -62,6 +63,8 @@ export class SeaMapScene extends Phaser.Scene {
   private dragging = false;
   private saveTimer = 0;
   private chartOpen = false;
+  private eventOpen = false;
+  private sinceEvent = 0;
   private stormGfx!: Phaser.GameObjects.Graphics;
   private inStorm = false;
   private shipGfx!: Phaser.GameObjects.Graphics;
@@ -110,7 +113,7 @@ export class SeaMapScene extends Phaser.Scene {
   }
 
   update(_time: number, deltaMs: number) {
-    if (!this.target || this.chartOpen) return;
+    if (!this.target || this.chartOpen || this.eventOpen) return;
     const dt = deltaMs / 1000;
     const dist = Phaser.Math.Distance.Between(this.s.x, this.s.y, this.target.x, this.target.y);
     const storm = this.stormAt(this.s.x, this.s.y);
@@ -129,6 +132,7 @@ export class SeaMapScene extends Phaser.Scene {
       this.s.day += days;
       this.moveStorms(days);
       this.drawShips();
+      this.maybeEvent(step);
       this.plane.setPosition(this.s.x, this.s.y);
       this.drawRoute();
       this.revealAroundPlane();
@@ -298,6 +302,21 @@ export class SeaMapScene extends Phaser.Scene {
         save(this.s);
       }
     }
+  }
+
+  private maybeEvent(step: number) {
+    this.sinceEvent += step;
+    if (this.sinceEvent < EVENT_CHECK_EVERY || !this.target || this.target.harbor && Phaser.Math.Distance.Between(this.s.x, this.s.y, this.target.x, this.target.y) < 300) return;
+    this.sinceEvent = 0;
+    const ev = rollEvent(this.s);
+    if (!ev) return;
+    this.eventOpen = true;
+    showEvent(ev, this.s, (outcome) => {
+      this.eventOpen = false;
+      toast(outcome);
+      updateHud(this.s);
+      save(this.s);
+    });
   }
 
   /** Your cargo ships, steaming along their routes (under the fog, like everything else). */

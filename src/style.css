@@ -63,3 +63,9 @@ body.chart-open #btn-chart { background: #c0392b; color: #fff; }
 body.chart-open #btn-chart::after { content: ' (close)'; }
 
 @media (max-width: 480px) { #hud { gap: 8px; font-size: 13px; padding: 8px 6px; } .bar { width: 50px; } }
+
+#event { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, 90vw); box-sizing: border-box;
+  background: #fdf6e3; color: #2c3e50; border-radius: 14px; padding: 16px; z-index: 6; box-shadow: 0 8px 30px rgba(0,0,0,.45); text-align: center; }
+#event h2 { margin: 0 0 6px; color: #0b3d5c; }
+#event p { font-size: 15px; margin: 0 0 12px; }
+#event button { display: block; width: 100%; margin-top: 8px; }

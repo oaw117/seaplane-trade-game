@@ -33,6 +33,7 @@ Then open the address it prints (on your phone too, if it's on the same Wi-Fi).
 - Each town needs a particular good and pays extra for it. Bring enough and the town grows (village, town, busy port, island capital), bringing more jobs and standing.
 - Hire crew at the tavern (a mechanic, a navigator, a quartermaster), each with a perk and a daily wage, and hire pilots to fly trade routes that send you profit.
 - Buy coastal steamers at the Port Halcyon and Coral Bay shipyards (harbor master's office). They haul 20 crates on a fixed route and you can watch them steam along on the map.
+- Things happen over open water: floating cargo, distress flares, sky pirates, tailwinds and bird strikes.
 - Buy a workshop (smokehouse, fishing fleet, coconut grove, pearl beds) from a town's market. It produces goods every day for you to collect when you visit.
 - The Survey Office pays a bounty for every new town and landmark you chart, and the survey board gives clues to what's still out there.
 - Lighthouses, volcanoes and reefs are charted as the fog clears, and the hints use them as reference points.

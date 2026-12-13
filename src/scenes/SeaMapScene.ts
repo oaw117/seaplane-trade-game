@@ -197,23 +197,9 @@ export class SeaMapScene extends Phaser.Scene {
     }
     if (this.s.fuel <= 0) return;
 
-    let tx = harbor ? harbor.x : wx;
-    let ty = harbor ? harbor.y : wy;
-    if (!harbor) {
-      // Open water: set a heading and keep flying that way to the edge of the chart.
-      const a = Phaser.Math.Angle.Between(this.s.x, this.s.y, wx, wy);
-      const far = WORLD_WIDTH * 2;
-      tx = Phaser.Math.Clamp(this.s.x + Math.cos(a) * far, 0, WORLD_WIDTH);
-      ty = Phaser.Math.Clamp(this.s.y + Math.sin(a) * far, 0, WORLD_HEIGHT);
-      // clamp along the line, not per axis, so the heading stays true
-      const tMax = Math.min(
-        Math.cos(a) > 0 ? (WORLD_WIDTH - this.s.x) / Math.cos(a) : Math.cos(a) < 0 ? -this.s.x / Math.cos(a) : Infinity,
-        Math.sin(a) > 0 ? (WORLD_HEIGHT - this.s.y) / Math.sin(a) : Math.sin(a) < 0 ? -this.s.y / Math.sin(a) : Infinity,
-      );
-      tx = this.s.x + Math.cos(a) * tMax;
-      ty = this.s.y + Math.sin(a) * tMax;
-    }
-
+    // fly to the tapped point (or the town) and stop there
+    const tx = harbor ? harbor.x : wx;
+    const ty = harbor ? harbor.y : wy;
     this.target = { x: tx, y: ty, harbor: harbor ?? null };
     this.s.dockedAt = null;
     this.plane.rotation = Phaser.Math.Angle.Between(this.s.x, this.s.y, tx, ty) + Math.PI / 2;
@@ -241,8 +227,6 @@ export class SeaMapScene extends Phaser.Scene {
       this.dock(t.harbor.id);
     } else if (this.s.fuel <= 0.01) {
       this.towHome();
-    } else {
-      toast('You set down on the water at the edge of the chart.');
     }
     this.updateHeadingReadout();
     this.updateRange();

@@ -126,13 +126,6 @@ export function backdropSvg(t: ArtTheme, W: number, H: number, pierY: number, sk
     }
   }
 
-  // a sailing boat out on the water
-  parts.push(`<g transform="translate(1060 ${Y(pierY + 70)})">
-    <path d="M0 0 L0 70 L48 70 Z" fill="#fdfefe" stroke="${OUTLINE}" stroke-width="2"/>
-    <path d="M-4 12 L-4 70 L-32 70 Z" fill="#f6ddcc" stroke="${OUTLINE}" stroke-width="2"/>
-    <path d="M-52 72 L66 72 L52 88 L-38 88 Z" fill="#7b3f1d" stroke="${OUTLINE}" stroke-width="2"/>
-    <ellipse cx="6" cy="94" rx="70" ry="5" fill="#ffffff" opacity="0.35"/></g>`);
-
   // pier: shadow, posts with highlights, deck with planks
   const deckTop = Y(pierY - 14);
   parts.push(`<rect x="330" y="${Y(pierY + 12)}" width="${W - 330}" height="30" fill="#082f45" opacity="0.35"/>`);

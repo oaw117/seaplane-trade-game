@@ -141,11 +141,23 @@ export class DocksScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(0x5dade2).fillRect(0, -SKY_EXTRA, W, SKY_EXTRA);
     g.fillGradientStyle(0x5dade2, 0x5dade2, 0xfad7a0, 0xfad7a0, 1).fillRect(0, 0, W, PIER_Y);
+    g.fillStyle(0xfdebd0, 0.35).fillCircle(W - 260, 150, 110); // sun glow
     g.fillStyle(0xfdebd0).fillCircle(W - 260, 150, 70); // sun
+    // puffy clouds
+    for (const [cx, cy, sc] of [[250, 60, 1], [800, -40, 1.3], [1350, 40, 0.9], [500, -260, 1.1], [1600, -200, 1.2]]) {
+      g.fillStyle(0xffffff, 0.9);
+      g.fillEllipse(cx, cy, 220 * sc, 70 * sc).fillEllipse(cx - 60 * sc, cy + 10 * sc, 140 * sc, 60 * sc).fillEllipse(cx + 50 * sc, cy - 20 * sc, 150 * sc, 80 * sc);
+    }
+    // far-off sailboat on the horizon
+    g.fillStyle(0xfdfefe).fillTriangle(1000, PIER_Y - 60, 1000, PIER_Y - 10, 1035, PIER_Y - 10);
+    g.fillStyle(0x5d4037).fillRect(985, PIER_Y - 10, 60, 8);
     // distant green hills
     g.fillStyle(0x45b39d);
     g.fillEllipse(300, PIER_Y - 20, 900, 360).fillEllipse(1200, PIER_Y - 10, 1200, 300).fillEllipse(1800, PIER_Y - 30, 700, 380);
     g.fillStyle(0x1d6fa3).fillRect(0, PIER_Y, W, H - PIER_Y); // sea
+    // sunlight sparkling on the water
+    g.fillStyle(0xfdebd0, 0.5);
+    for (let i = 0; i < 40; i++) g.fillRect(W - 360 + ((i * 53) % 220), PIER_Y + 20 + ((i * 37) % 220), 26, 3);
     g.lineStyle(4, 0x5dade2, 0.6);
     for (let x = 20; x < W; x += 90) {
       g.beginPath();

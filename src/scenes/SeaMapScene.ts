@@ -486,21 +486,57 @@ export class SeaMapScene extends Phaser.Scene {
   private drawSea() {
     const g = this.add.graphics();
     g.fillStyle(SEA).fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    // scattered wave marks so movement and dragging are visible
     const rnd = new Phaser.Math.RandomDataGenerator(['sea']);
-    g.lineStyle(5, 0x5dade2, 0.5);
-    for (let i = 0; i < 420; i++) {
-      const x = rnd.between(0, WORLD_WIDTH);
-      const y = rnd.between(0, WORLD_HEIGHT);
+    // soft patches of lighter and darker water so the ocean isn't flat
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle(rnd.frac() < 0.5 ? 0x2980b9 : 0x1a5f8f, 0.25);
+      g.fillEllipse(rnd.between(380, WORLD_WIDTH - 380), rnd.between(220, WORLD_HEIGHT - 220), rnd.between(300, 700), rnd.between(160, 380));
+    }
+    // short wave crests in two sizes
+    for (let i = 0; i < 700; i++) {
+      const x = rnd.between(40, WORLD_WIDTH - 40);
+      const y = rnd.between(40, WORLD_HEIGHT - 40);
+      const r = rnd.between(14, 30);
+      g.lineStyle(r > 22 ? 4 : 3, 0xd6eaf8, r > 22 ? 0.3 : 0.2);
       g.beginPath();
-      g.arc(x, y, 22, Math.PI * 1.15, Math.PI * 1.85);
+      g.arc(x, y, r, Math.PI * 1.3, Math.PI * 1.7);
       g.strokePath();
+    }
+  }
+
+  /** Lagoon, sand and jungle layers for an island outline. */
+  private paintIsland(g: Phaser.GameObjects.Graphics, pts: Phaser.Math.Vector2[]) {
+    g.lineStyle(150, 0x48c9b0, 0.18).strokePoints(pts, true); // outer shallows
+    g.lineStyle(80, 0x76d7c4, 0.35).strokePoints(pts, true); // lagoon
+    g.lineStyle(26, 0xfdebd0, 1).strokePoints(pts, true); // surf and beach
+    g.fillStyle(0xf5deb3).fillPoints(pts, true);
+  }
+
+  private ellipsePoints(x: number, y: number, w: number, h: number, n = 40) {
+    const pts: Phaser.Math.Vector2[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      pts.push(new Phaser.Math.Vector2(x + (Math.cos(a) * w) / 2, y + (Math.sin(a) * h) / 2));
+    }
+    return pts;
+  }
+
+  /** Clumps of jungle and palms scattered over land, keeping clear of the beach. */
+  private paintJungle(g: Phaser.GameObjects.Graphics, inside: (x: number, y: number) => boolean, box: { x: number; y: number; w: number; h: number }, count: number, seed: string) {
+    const rnd = new Phaser.Math.RandomDataGenerator([seed]);
+    const greens = [0x1e8449, 0x239b56, 0x28b463, 0x186a3b];
+    for (let i = 0; i < count; i++) {
+      const x = box.x + rnd.frac() * box.w;
+      const y = box.y + rnd.frac() * box.h;
+      if (!inside(x, y)) continue;
+      const r = rnd.between(18, 46);
+      g.fillStyle(greens[i % greens.length], 0.95).fillCircle(x, y, r);
+      g.fillStyle(0x58d68d, 0.5).fillCircle(x - r * 0.3, y - r * 0.3, r * 0.45); // sunlit side
     }
   }
 
   private drawLand() {
     const g = this.add.graphics();
-    g.fillStyle(LAND).lineStyle(8, LAND_EDGE);
 
     // Crescent: the outer circle's arc that lies outside the inner circle, then the inner circle's
     // arc that lies inside the outer one, joined at the two points where the circles cross.
@@ -521,19 +557,26 @@ export class SeaMapScene extends Phaser.Scene {
       const t = phi - beta - ((2 * Math.PI - 2 * beta) * i) / steps;
       pts.push(new Phaser.Math.Vector2(n.x + Math.cos(t) * n.r, n.y + Math.sin(t) * n.r));
     }
-    g.fillPoints(pts, true).strokePoints(pts, true);
+    this.paintIsland(g, pts);
+    const inCrescent = (x: number, y: number) =>
+      Phaser.Math.Distance.Between(x, y, o.x, o.y) < o.r - 60 && Phaser.Math.Distance.Between(x, y, n.x, n.y) > n.r + 60;
+    this.paintJungle(g, inCrescent, { x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 }, 900, 'crescent');
 
     for (const i of ISLETS) {
-      g.fillEllipse(i.x, i.y, i.w, i.h);
-      g.strokeEllipse(i.x, i.y, i.w, i.h);
+      this.paintIsland(g, this.ellipsePoints(i.x, i.y, i.w, i.h));
+      if (i.w > 70 || i.h > 70) {
+        g.fillStyle(0x239b56).fillEllipse(i.x, i.y, i.w * 0.55, i.h * 0.55);
+      } else {
+        g.fillStyle(0x239b56).fillCircle(i.x, i.y, Math.min(i.w, i.h) * 0.22);
+      }
     }
   }
 
   private drawLandmark(l: LandmarkDef) {
     const g = this.add.graphics();
     if (l.island) {
-      g.fillStyle(LAND).lineStyle(8, LAND_EDGE);
-      g.fillEllipse(l.x, l.y, l.island.w, l.island.h).strokeEllipse(l.x, l.y, l.island.w, l.island.h);
+      this.paintIsland(g, this.ellipsePoints(l.x, l.y, l.island.w, l.island.h));
+      g.fillStyle(0x239b56).fillEllipse(l.x, l.y + 10, l.island.w * 0.7, l.island.h * 0.5);
     }
     switch (l.kind) {
       case 'lighthouse':
@@ -573,9 +616,23 @@ export class SeaMapScene extends Phaser.Scene {
   }
 
   private drawHarbor(h: HarborDef) {
-    this.add.star(h.x, h.y, 5, 18, 40, h.color).setStrokeStyle(4, 0x2c3e50);
+    const g = this.add.graphics();
+    // pier out into the water
+    g.fillStyle(0x6e4b2a).fillRect(h.x + 20, h.y + 8, 70, 10);
+    g.fillStyle(0x4a2f1b);
+    for (let i = 0; i < 4; i++) g.fillRect(h.x + 26 + i * 18, h.y + 18, 4, 8);
+    // houses with red and terracotta roofs
+    const houses = [[-34, -6], [-6, -20], [20, -4], [-20, 14], [8, 12]];
+    houses.forEach(([dx, dy], i) => {
+      g.fillStyle(0x000000, 0.18).fillRect(h.x + dx + 4, h.y + dy + 4, 22, 18);
+      g.fillStyle(0xfdfefe).fillRect(h.x + dx, h.y + dy, 22, 18);
+      g.fillStyle(i % 2 ? 0xc0392b : 0xd35400).fillTriangle(h.x + dx - 3, h.y + dy, h.x + dx + 25, h.y + dy, h.x + dx + 11, h.y + dy - 12);
+    });
+    // flagpole in the town's colour so it matches the chart
+    g.fillStyle(0x2c3e50).fillRect(h.x - 44, h.y - 50, 3, 46);
+    g.fillStyle(h.color).fillTriangle(h.x - 41, h.y - 50, h.x - 41, h.y - 32, h.x - 14, h.y - 41);
     const label = this.add
-      .text(h.x, h.y + 46, h.name, { fontFamily: 'Georgia, serif', fontSize: '44px', color: '#fdf6e3' })
+      .text(h.x, h.y + 34, h.name, { fontFamily: 'Georgia, serif', fontSize: '44px', color: '#fdf6e3' })
       .setOrigin(0.5, 0)
       .setShadow(3, 3, '#0b3d5c', 6);
     this.harborLabels.set(h.id, label);

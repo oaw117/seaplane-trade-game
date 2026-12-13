@@ -26,7 +26,7 @@ Then open the address it prints (on your phone too, if it's on the same Wi-Fi).
 - Flying wears your plane down, and a worn plane burns more fuel. Get it patched up at the repair shed.
 - Buy goods where they're cheap, tap another town to fly there, and sell where they're dear. Prices drop as you sell and slowly recover.
 - The flying view is close in, so you navigate: tap a spot on the water and the plane flies there and stops; tap a town to land. Run dry and a fishing boat tows you home for a fee. Open the Chart to see the whole sea, your range and the storms.
-- Volcanoes stream ash plumes downwind, and the wind shifts from day to day (shown at the bottom of the screen). Flying through ash wrecks your engine.
+- Volcanoes stream ash plumes downwind, and the wind shifts from day to day (shown at the bottom of the screen). A tailwind makes you faster and saves fuel; a headwind does the opposite. Flying through ash wrecks your engine.
 - Grey storms drift across the sea. Flying through one slows you down and batters the plane.
 - Buy new aircraft (Old Gull, Pelican, Sky Clipper), each with its own top-down map icon, and upgrade your fuel tank and cargo hold. Each hangar sells different things: Port Halcyon fits fuel tanks, Coral Bay sells cargo holds and the Pelican, and far-off Lantern Atoll has the biggest tank and the Sky Clipper. Tavern gossip tells you where to look. Bigger tanks open up Turtle Cay and Lantern Atoll, and eventually remote Far Reef.
 - Read the notice boards for missing ships. Hints only give landmarks, compass headings and the direction the ship was going (north is up). Fly close to the right spot to find it and collect the reward.

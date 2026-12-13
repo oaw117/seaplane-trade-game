@@ -1,5 +1,6 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
 import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, FUEL_PRICE, TOWN_SIZES, WORKSHOPS, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
+import { weatherRumors } from './weather';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
   GameState,
@@ -232,7 +233,7 @@ function renderPanel() {
       const unknownLeft = HARBORS.some((x) => !s.known.includes(x.id));
       if (h.rumor && unknownLeft) body.append(para(`&ldquo;${h.rumor}&rdquo;`, 'rumor'));
       if (h.hangarRumor) body.append(para(`&ldquo;${h.hangarRumor}&rdquo;`, 'rumor'));
-      body.append(para('&ldquo;Keep clear of the grey storm clouds on your chart. They drift a little every day.&rdquo;', 'rumor'));
+      for (const w of weatherRumors(s)) body.append(para(`&ldquo;${w}&rdquo;`, 'rumor'));
 
       const h3 = (t: string) => {
         const el = document.createElement('h3');

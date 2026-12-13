@@ -314,3 +314,5 @@ export const SHIPYARDS = ['halcyon', 'coral'];
 
 export const PLUME_LENGTH = 900; // how far volcanic ash streams downwind
 export const ASH_WEAR_FACTOR = 8; // ash wrecks engines fast
+
+export const WIND_STRENGTH = 0.3; // tailwinds speed you up (and save fuel) by up to 30%, headwinds slow you

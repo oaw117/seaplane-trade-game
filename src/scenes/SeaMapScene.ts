@@ -14,6 +14,7 @@ import {
   REVEAL_RADIUS,
   START_REVEAL_RADIUS,
   TOW_FEE,
+  WIND_STRENGTH,
   ASH_WEAR_FACTOR,
   PLUME_LENGTH,
   STORM_COUNT,
@@ -28,6 +29,7 @@ import {
 import { noteAllPrices, avgPaid, shipProgress, settleDays, GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
 import { toast, updateHud } from '../ui';
 import { DocksData } from './DocksScene';
+import { windAngleAt } from '../weather';
 import { EVENT_CHECK_EVERY, rollEvent, showEvent } from '../events';
 import { DAYS_PER_UNIT, deliverContracts } from '../contracts';
 import { createPlaneIcons, planeIconKey } from '../planeIcons';
@@ -137,14 +139,16 @@ export class SeaMapScene extends Phaser.Scene {
     const storm = this.stormAt(this.s.x, this.s.y);
     if (storm && !this.inStorm) toast('Into the storm! Rough air slows you down and batters the plane.');
     this.inStorm = !!storm;
-    const speed = aircraft(this.s).value * (storm ? STORM_SPEED_FACTOR : 1);
+    const wind = this.windFactor(Phaser.Math.Angle.Between(this.s.x, this.s.y, this.target.x, this.target.y));
+    const speed = aircraft(this.s).value * (storm ? STORM_SPEED_FACTOR : 1) * wind;
     const step = Math.min(dist, speed * dt);
 
     if (step > 0) {
       const a = Phaser.Math.Angle.Between(this.s.x, this.s.y, this.target.x, this.target.y);
       this.s.x += Math.cos(a) * step;
       this.s.y += Math.sin(a) * step;
-      this.s.fuel = Math.max(0, this.s.fuel - fuelNeeded(this.s, step));
+      // the engine burns fuel by time, so a headwind costs more fuel per mile and a tailwind less
+      this.s.fuel = Math.max(0, this.s.fuel - fuelNeeded(this.s, step) / wind);
       const ash = this.inPlume(this.s.x, this.s.y);
       if (ash && !this.inAsh) toast('Volcanic ash! It grinds at the engine. Get out of the plume.');
       this.inAsh = ash;
@@ -226,7 +230,7 @@ export class SeaMapScene extends Phaser.Scene {
     // fly to the tapped point (or the town) and stop there
     const tx = harbor ? harbor.x : wx;
     const ty = harbor ? harbor.y : wy;
-    const need = fuelNeeded(this.s, Phaser.Math.Distance.Between(this.s.x, this.s.y, tx, ty));
+    const need = this.legFuel(this.s.x, this.s.y, tx, ty);
     if (harbor && need > this.s.fuel) toast(`Bingo fuel! You won't reach ${harbor.name} on what's in the tank.`);
     else if (!harbor && need + this.fuelToNearestHarbor(tx, ty) > this.s.fuel)
       toast("Bingo fuel! From there you won't have enough to reach a town.");
@@ -258,7 +262,9 @@ export class SeaMapScene extends Phaser.Scene {
     const deg = (Phaser.Math.RadToDeg(Phaser.Math.Angle.Between(this.s.x, this.s.y, this.target.x, this.target.y)) + 90 + 360) % 360;
     const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     const dest = this.target.harbor ? ` to ${this.target.harbor.name}` : '';
-    el.textContent = `Heading ${names[Math.round(deg / 45) % 8]} (${Math.round(deg)}°)${dest}`;
+    const w = this.windFactor(Phaser.Math.Angle.Between(this.s.x, this.s.y, this.target.x, this.target.y));
+    const windNote = w > 1.1 ? ', tailwind' : w < 0.9 ? ', headwind' : '';
+    el.textContent = `Heading ${names[Math.round(deg / 45) % 8]} (${Math.round(deg)}°)${dest}${windNote}`;
   }
 
   private arrive() {
@@ -315,7 +321,7 @@ export class SeaMapScene extends Phaser.Scene {
 
   private fuelToNearestHarbor(x: number, y: number) {
     const h = this.nearestKnownHarbor(x, y);
-    return fuelNeeded(this.s, Phaser.Math.Distance.Between(x, y, h.x, h.y));
+    return this.legFuel(x, y, h.x, h.y);
   }
 
   private checkDiscoveries() {
@@ -415,12 +421,23 @@ export class SeaMapScene extends Phaser.Scene {
 
   /** Wind direction (radians, the way it blows toward). It swings slowly from day to day. */
   private windAngle() {
-    const d = this.s.day;
-    return Math.PI * 0.25 + Math.sin(d * 0.9) * 1.6 + Math.sin(d * 0.37 + 1) * 1.2;
+    return windAngleAt(this.s.day);
   }
 
   private volcanoes() {
     return LANDMARKS.filter((l) => l.kind === 'volcano');
+  }
+
+  /** Speed multiplier for flying on a heading: up to 30% faster with a tailwind, 30% slower into a headwind. */
+  private windFactor(heading: number) {
+    return 1 + WIND_STRENGTH * Math.cos(heading - this.windAngle());
+  }
+
+  /** Fuel for a straight leg, allowing for today's wind. */
+  private legFuel(x1: number, y1: number, x2: number, y2: number) {
+    const d = Phaser.Math.Distance.Between(x1, y1, x2, y2);
+    if (d < 1) return 0;
+    return fuelNeeded(this.s, d) / this.windFactor(Phaser.Math.Angle.Between(x1, y1, x2, y2));
   }
 
   /** Is this point inside a volcano's ash plume? */
@@ -457,7 +474,8 @@ export class SeaMapScene extends Phaser.Scene {
     const toDeg = (Phaser.Math.RadToDeg(a) + 90 + 360) % 360;
     const fromName = names[Math.round(((toDeg + 180) % 360) / 45) % 8];
     const el = document.getElementById('wind');
-    if (el) el.textContent = `Wind from the ${fromName}`;
+    const arrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+    if (el) el.textContent = `Wind from the ${fromName} ${arrows[Math.round(toDeg / 45) % 8]}`;
   }
 
   // ---- weather ----

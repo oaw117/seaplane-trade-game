@@ -25,6 +25,8 @@ Then open the address it prints (on your phone too, if it's on the same Wi-Fi).
 - Buy goods where they're cheap, tap another town to fly there, and sell where they're dear. Prices drop as you sell and slowly recover.
 - Flying burns fuel. The faint circle shows how far you can go. You can fly past the point of no return to explore, but if you run dry a fishing boat tows you home for a fee.
 - Upgrade your fuel tank and cargo hold at the hangars in the two starting cities. Bigger tanks open up Turtle Cay and Lantern Atoll, and eventually remote Far Reef.
+- Read the notice boards for missing ships. Hints only give landmarks, compass headings and the direction the ship was going (north is up). Fly close to the right spot to find it and collect the reward.
+- Lighthouses, volcanoes and reefs are charted as the fog clears, and the hints use them as reference points.
 - Drag to look around (mouse wheel zooms on PC). Progress saves automatically.
 
 All place names are invented placeholders.

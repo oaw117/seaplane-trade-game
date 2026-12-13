@@ -155,3 +155,89 @@ export const REVEAL_RADIUS = 420; // fog clears this far around the plane
 export const DISCOVER_RADIUS = 420; // fly this close to an unknown town to chart it
 export const START_REVEAL_RADIUS = 380; // fog cleared around the starting cities
 export const TOW_FEE = 60; // what a fishing boat charges to tow you home if you run dry at sea
+
+/** Discoverable landmarks: they fill out the chart and are the reference points in quest hints. */
+export type LandmarkKind = 'lighthouse' | 'volcano' | 'reef' | 'rocks' | 'region';
+
+export interface LandmarkDef {
+  id: string;
+  name: string;
+  kind: LandmarkKind;
+  x: number;
+  y: number;
+  island?: { w: number; h: number }; // land drawn under it, if it stands on its own island
+}
+
+export const LANDMARKS: LandmarkDef[] = [
+  { id: 'crescent', name: 'Crescent Island', kind: 'region', x: S(330), y: S(1080) },
+  { id: 'westlight', name: 'Western Light', kind: 'lighthouse', x: S(100), y: S(1370) },
+  { id: 'pointlight', name: 'Halcyon Point Light', kind: 'lighthouse', x: S(672), y: S(962) },
+  { id: 'reefchain', name: 'The Reef Chain', kind: 'region', x: S(1110), y: S(1440) },
+  { id: 'ghostreef', name: 'Ghost Reef', kind: 'reef', x: S(1300), y: S(1800) },
+  { id: 'sharktooth', name: 'Shark Tooth Reef', kind: 'reef', x: S(1100), y: S(900) },
+  { id: 'smoking', name: 'Smoking Isle', kind: 'volcano', x: S(1700), y: S(1650), island: { w: S(110), h: S(80) } },
+  { id: 'stepping', name: 'The Stepping Stones', kind: 'region', x: S(1640), y: S(1000) },
+  { id: 'lookout', name: 'Lookout Rock Light', kind: 'lighthouse', x: S(1436), y: S(433) },
+  { id: 'ember', name: 'Mount Ember', kind: 'volcano', x: S(700), y: S(600), island: { w: S(150), h: S(120) } },
+  { id: 'northrocks', name: 'The North Rocks', kind: 'rocks', x: S(1030), y: S(260) },
+];
+
+export interface QuestDef {
+  id: string;
+  ship: string; // the missing vessel
+  offeredAt: string; // harbor id where the notice is posted
+  hints: string[]; // landmark, compass and heading clues only
+  x: number; // where the ship actually is
+  y: number;
+  reward: number;
+}
+
+export const QUESTS: QuestDef[] = [
+  {
+    id: 'marykay',
+    ship: 'the fishing boat Marikit',
+    offeredAt: 'halcyon',
+    hints: ['Somewhere along the western coast of Crescent Island.', 'Her skipper liked to fish within sight of the Western Light, a little to the north of it.'],
+    x: S(50),
+    y: S(1240),
+    reward: 80,
+  },
+  {
+    id: 'albatross',
+    ship: 'the schooner Albatross',
+    offeredAt: 'coral',
+    hints: ['Last seen leaving Coral Bay heading due east.', 'Fishermen saw wreckage drifting south of the Reef Chain, toward Ghost Reef.'],
+    x: S(1175),
+    y: S(1665),
+    reward: 120,
+  },
+  {
+    id: 'turtle',
+    ship: 'the cargo ketch Dawn Hope',
+    offeredAt: 'turtle',
+    hints: ['Last seen sailing northwest from Turtle Cay.', 'Her captain meant to give Shark Tooth Reef a wide berth. Look just south of it.'],
+    x: S(1075),
+    y: S(1040),
+    reward: 200,
+  },
+  {
+    id: 'sparrow',
+    ship: 'the mail plane Sea Sparrow',
+    offeredAt: 'lantern',
+    hints: ['Last seen heading due south from Lantern Atoll.', 'Search before you reach the Stepping Stones.'],
+    x: S(1560),
+    y: S(760),
+    reward: 300,
+  },
+  {
+    id: 'kestrel',
+    ship: 'the flying boat Kestrel',
+    offeredAt: 'lantern',
+    hints: ['Last radio call: flying due west from the North Rocks, low on fuel.', 'The pilot reported the smoke of Mount Ember off the left wing, well short of the far northwest island.'],
+    x: S(640),
+    y: S(150),
+    reward: 600,
+  },
+];
+
+export const FIND_RADIUS = 220; // fly this close to a missing ship to spot it

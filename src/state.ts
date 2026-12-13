@@ -27,6 +27,9 @@ export interface GameState {
   tankLevel: number;
   holdLevel: number;
   revealed: [number, number][]; // points where the fog has been cleared
+  landmarks: string[]; // discovered landmark ids
+  activeQuest: string | null;
+  doneQuests: string[];
 }
 
 export const fuelMax = (s: GameState) => TANKS[s.tankLevel].value;
@@ -52,6 +55,9 @@ export function newGame(): GameState {
     tankLevel: 0,
     holdLevel: 0,
     revealed: [],
+    landmarks: [],
+    activeQuest: null,
+    doneQuests: [],
   };
 }
 

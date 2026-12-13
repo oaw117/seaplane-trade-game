@@ -38,3 +38,14 @@ td button { padding: 6px 10px; margin-left: 2px; }
 
 #hangar h3 { margin: 10px 0 4px; font-size: 15px; color: #0b3d5c; }
 .hangar-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; }
+
+#quest { position: fixed; top: 38px; left: 50%; transform: translateX(-50%); width: min(520px, 94vw); box-sizing: border-box;
+  background: rgba(253, 246, 227, 0.92); color: #2c3e50; font-size: 13px; padding: 6px 10px; border-radius: 0 0 10px 10px; z-index: 2; }
+#compass { position: fixed; right: 12px; top: 44px; width: 34px; height: 34px; border-radius: 50%; background: rgba(253,246,227,.85);
+  color: #0b3d5c; font-size: 11px; line-height: 14px; text-align: center; padding-top: 3px; box-sizing: border-box; z-index: 1; font-weight: bold; }
+#quest:not(.hidden) ~ #compass { top: 100px; }
+#harbor h3 { margin: 10px 0 4px; font-size: 15px; color: #0b3d5c; }
+.notice { background: #f3e9cf; border-radius: 8px; padding: 8px; margin-bottom: 6px; font-size: 13px; }
+.notice button { margin-top: 6px; font-size: 13px; }
+.muted { color: #95a5a6; font-size: 13px; }
+#toast { top: 110px; }

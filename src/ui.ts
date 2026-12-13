@@ -1,5 +1,5 @@
 // The HTML overlay: top bar (money, fuel, cargo), the harbor market panel and short messages.
-import { GOODS, HARBORS } from './data';
+import { GOODS, HARBORS, QUESTS } from './data';
 import {
   GameState,
   buy,
@@ -18,19 +18,40 @@ import {
 
 const $ = (id: string) => document.getElementById(id)!;
 
-let toastTimer: number | undefined;
+// Messages queue up so one never hides another (e.g. finding a ship, then being towed home).
+const toastQueue: string[] = [];
+let toastBusy = false;
 export function toast(message: string) {
+  if (toastQueue.includes(message) || (toastBusy && $('toast').textContent === message)) return;
+  toastQueue.push(message);
+  if (!toastBusy) nextToast();
+}
+function nextToast() {
   const el = $('toast');
+  const message = toastQueue.shift();
+  if (message === undefined) {
+    toastBusy = false;
+    el.classList.add('hidden');
+    return;
+  }
+  toastBusy = true;
   el.textContent = message;
   el.classList.remove('hidden');
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => el.classList.add('hidden'), 2600);
+  window.setTimeout(nextToast, toastQueue.length > 0 ? 2200 : 2800);
 }
 
 export function updateHud(s: GameState) {
   $('hud-money').textContent = `$${Math.floor(s.money)}`;
   ($('hud-fuel') as HTMLElement).style.width = `${(s.fuel / fuelMax(s)) * 100}%`;
   $('hud-cargo').textContent = `Hold ${cargoCount(s)}/${cargoMax(s)}`;
+  updateQuestBar(s);
+}
+
+function updateQuestBar(s: GameState) {
+  const bar = $('quest');
+  const q = QUESTS.find((x) => x.id === s.activeQuest);
+  bar.classList.toggle('hidden', !q);
+  if (q) bar.innerHTML = `<b>Searching for ${q.ship}</b> ($${q.reward} reward)<br>${q.hints.join(' ')}`;
 }
 
 export interface HarborCallbacks {
@@ -73,6 +94,8 @@ export function showHarbor(s: GameState, harborId: string, cb: HarborCallbacks) 
     rb.textContent = cost > 0 ? `Refuel ($${cost})` : 'Tank full';
     rb.disabled = cost === 0 || s.money < 1;
 
+    renderNotices();
+
     const hangar = $('hangar');
     hangar.classList.toggle('hidden', !h.hangar);
     if (h.hangar) {
@@ -99,6 +122,44 @@ export function showHarbor(s: GameState, harborId: string, cb: HarborCallbacks) 
         row.append(b);
         list.append(row);
       }
+    }
+  };
+
+  const renderNotices = () => {
+    const box = $('notices');
+    box.innerHTML = '';
+    const active = QUESTS.find((q) => q.id === s.activeQuest);
+    const offered = QUESTS.filter((q) => q.offeredAt === h.id && !s.doneQuests.includes(q.id) && q.id !== s.activeQuest);
+    if (!active && offered.length === 0) {
+      box.innerHTML = '<p class="muted">No missing ships reported here.</p>';
+      return;
+    }
+    if (active) {
+      const div = document.createElement('div');
+      div.className = 'notice';
+      div.innerHTML = `<b>Searching for ${active.ship}</b> ($${active.reward})<br>${active.hints.join(' ')}`;
+      const b = document.createElement('button');
+      b.textContent = 'Give up the search';
+      b.onclick = () => {
+        s.activeQuest = null;
+        act(null);
+      };
+      div.append(b);
+      box.append(div);
+    }
+    for (const q of offered) {
+      const div = document.createElement('div');
+      div.className = 'notice';
+      div.innerHTML = `<b>Missing: ${q.ship}</b> ($${q.reward} reward)<br>${q.hints[0]}`;
+      const b = document.createElement('button');
+      b.textContent = active ? 'Finish your current search first' : 'Join the search';
+      b.disabled = !!active;
+      b.onclick = () => {
+        s.activeQuest = q.id;
+        act(null);
+      };
+      div.append(b);
+      box.append(div);
     }
   };
 

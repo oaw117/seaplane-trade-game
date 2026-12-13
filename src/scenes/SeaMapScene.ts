@@ -2,10 +2,14 @@ import Phaser from 'phaser';
 import {
   CRESCENT,
   DISCOVER_RADIUS,
+  FIND_RADIUS,
   HARBORS,
   HarborDef,
   ISLETS,
+  LANDMARKS,
+  LandmarkDef,
   PLANE,
+  QUESTS,
   REVEAL_RADIUS,
   START_REVEAL_RADIUS,
   TOW_FEE,
@@ -40,6 +44,8 @@ export class SeaMapScene extends Phaser.Scene {
   private fog!: Phaser.GameObjects.RenderTexture;
   private brush!: Phaser.GameObjects.Image;
   private harborLabels = new Map<string, Phaser.GameObjects.Text>();
+  private landmarkLabels = new Map<string, Phaser.GameObjects.Text>();
+  private wrecks!: Phaser.GameObjects.Container;
   private target: Target | null = null;
   private pendingRisky: { x: number; y: number } | null = null;
   private dragStart: { x: number; y: number; scrollX: number; scrollY: number } | null = null;
@@ -55,7 +61,10 @@ export class SeaMapScene extends Phaser.Scene {
 
     this.drawSea();
     this.drawLand();
+    for (const l of LANDMARKS) this.drawLandmark(l);
     for (const h of HARBORS) this.drawHarbor(h);
+    this.wrecks = this.add.container(0, 0);
+    for (const id of this.s.doneQuests) this.drawWreck(id);
 
     this.route = this.add.graphics().setDepth(11);
     this.range = this.add.circle(0, 0, 10).setStrokeStyle(6, 0xfdf6e3, 0.35).setDepth(11);
@@ -65,6 +74,8 @@ export class SeaMapScene extends Phaser.Scene {
       .setDepth(12);
 
     this.createFog();
+    this.discoverLandmarksNear(this.s.x, this.s.y, REVEAL_RADIUS, false);
+    for (const h of HARBORS.filter((x) => x.startsKnown)) this.discoverLandmarksNear(h.x, h.y, START_REVEAL_RADIUS, false);
     this.refreshHarbors();
 
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
@@ -93,6 +104,8 @@ export class SeaMapScene extends Phaser.Scene {
       this.drawRoute();
       this.revealAroundPlane();
       this.checkDiscoveries();
+      this.discoverLandmarksNear(this.s.x, this.s.y, REVEAL_RADIUS, true);
+      this.checkMissingShip();
       updateHud(this.s);
     }
 
@@ -238,6 +251,30 @@ export class SeaMapScene extends Phaser.Scene {
     }
   }
 
+  private discoverLandmarksNear(x: number, y: number, radius: number, announce: boolean) {
+    for (const l of LANDMARKS) {
+      if (this.s.landmarks.includes(l.id)) continue;
+      if (Phaser.Math.Distance.Between(x, y, l.x, l.y) < radius) {
+        this.s.landmarks.push(l.id);
+        if (announce) toast(`Charted ${l.name}.`);
+      }
+    }
+    for (const l of LANDMARKS) this.landmarkLabels.get(l.id)!.setVisible(this.s.landmarks.includes(l.id));
+  }
+
+  private checkMissingShip() {
+    const q = QUESTS.find((x) => x.id === this.s.activeQuest);
+    if (!q) return;
+    if (Phaser.Math.Distance.Between(this.s.x, this.s.y, q.x, q.y) < FIND_RADIUS) {
+      this.s.activeQuest = null;
+      this.s.doneQuests.push(q.id);
+      this.s.money += q.reward;
+      this.drawWreck(q.id);
+      toast(`You found ${q.ship}! The crew is safe. Reward: $${q.reward}.`);
+      save(this.s);
+    }
+  }
+
   private openHarbor(id: string) {
     showHarbor(this.s, id, {
       onChange: () => {
@@ -349,6 +386,49 @@ export class SeaMapScene extends Phaser.Scene {
       g.fillEllipse(i.x, i.y, i.w, i.h);
       g.strokeEllipse(i.x, i.y, i.w, i.h);
     }
+  }
+
+  private drawLandmark(l: LandmarkDef) {
+    const g = this.add.graphics();
+    if (l.island) {
+      g.fillStyle(LAND).lineStyle(8, LAND_EDGE);
+      g.fillEllipse(l.x, l.y, l.island.w, l.island.h).strokeEllipse(l.x, l.y, l.island.w, l.island.h);
+    }
+    switch (l.kind) {
+      case 'lighthouse':
+        g.fillStyle(0xfdfefe).fillRect(l.x - 10, l.y - 50, 20, 50);
+        g.fillStyle(0xc0392b).fillRect(l.x - 10, l.y - 36, 20, 10).fillTriangle(l.x - 14, l.y - 50, l.x + 14, l.y - 50, l.x, l.y - 68);
+        g.fillStyle(0xf9e79f, 0.5).fillCircle(l.x, l.y - 46, 26);
+        break;
+      case 'volcano':
+        g.fillStyle(0x8d6e63).fillTriangle(l.x - 60, l.y + 20, l.x + 60, l.y + 20, l.x, l.y - 70);
+        g.fillStyle(0xd35400).fillTriangle(l.x - 12, l.y - 52, l.x + 12, l.y - 52, l.x, l.y - 70);
+        g.fillStyle(0xbdc3c7, 0.7).fillCircle(l.x + 8, l.y - 96, 20).fillCircle(l.x + 26, l.y - 128, 26).fillCircle(l.x + 50, l.y - 166, 32);
+        break;
+      case 'reef': {
+        const rnd = new Phaser.Math.RandomDataGenerator([l.id]);
+        g.fillStyle(0x48c9b0, 0.55);
+        for (let i = 0; i < 9; i++) g.fillEllipse(l.x + rnd.between(-110, 110), l.y + rnd.between(-60, 60), rnd.between(40, 90), rnd.between(20, 40));
+        g.fillStyle(0xfdf6e3, 0.6);
+        for (let i = 0; i < 14; i++) g.fillCircle(l.x + rnd.between(-120, 120), l.y + rnd.between(-60, 60), 5);
+        break;
+      }
+      case 'rocks':
+      case 'region':
+        break;
+    }
+    const italic = { fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: l.kind === 'region' ? '52px' : '38px', color: '#fdf6e3' };
+    const yOff = l.kind === 'region' ? 0 : l.island ? l.island.h / 2 + 8 : 30;
+    const label = this.add.text(l.x, l.y + yOff, l.name, italic).setOrigin(0.5, 0).setAlpha(0.85).setShadow(3, 3, '#0b3d5c', 6);
+    this.landmarkLabels.set(l.id, label);
+  }
+
+  private drawWreck(questId: string) {
+    const q = QUESTS.find((x) => x.id === questId);
+    if (!q) return;
+    const hull = this.add.ellipse(q.x, q.y, 70, 26, 0xe67e22).setStrokeStyle(4, 0x2c3e50).setRotation(0.4);
+    const mast = this.add.rectangle(q.x, q.y - 22, 5, 40, 0x2c3e50).setRotation(0.4);
+    this.wrecks.add([hull, mast]);
   }
 
   private drawHarbor(h: HarborDef) {

@@ -263,8 +263,32 @@ export function nextUpgrade(s: GameState, kind: UpgradeKind) {
   return list[level + 1] ?? null;
 }
 
+/** Upgrade slots used and available on the current airframe. */
+export function slotsUsed(s: GameState) {
+  return s.tankLevel + s.holdLevel;
+}
+
+export function slotsFree(s: GameState) {
+  return aircraft(s).slots - slotsUsed(s);
+}
+
+/** Pull out the top tank or hold upgrade for half its price back, freeing a slot. */
+export function removeUpgrade(s: GameState, kind: 'tank' | 'hold'): string | null {
+  const level = kind === 'tank' ? s.tankLevel : s.holdLevel;
+  if (level <= 0) return 'Nothing to take out.';
+  const list = kind === 'tank' ? TANKS : HOLDS;
+  if (kind === 'hold' && cargoCount(s) > list[level - 1].value + (s.crew.includes('quartermaster') ? 2 : 0)) return 'Unload some cargo first.';
+  s.money += Math.floor(list[level].cost / 2);
+  if (kind === 'tank') {
+    s.tankLevel -= 1;
+    s.fuel = Math.min(s.fuel, fuelMax(s));
+  } else s.holdLevel -= 1;
+  return null;
+}
+
 export function buyUpgrade(s: GameState, kind: UpgradeKind, harborLevels: number[]): string | null {
   const up = nextUpgrade(s, kind);
+  if (kind !== 'aircraft' && slotsFree(s) <= 0) return `The ${aircraft(s).name} has no room left. Take something out first.`;
   if (!harborLevels.includes(currentLevel(s, kind) + 1)) return 'Not sold here.';
   if (!up) return 'Already the best available.';
   if (s.money < up.cost) return `You need $${up.cost}.`;

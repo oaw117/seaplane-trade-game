@@ -155,10 +155,11 @@ export interface Upgrade {
 }
 
 /** Aircraft you can own. value = cruising speed. Each has its own top-down map icon (see planeIcons.ts). */
-export const AIRCRAFT: (Upgrade & { id: string; blurb: string })[] = [
-  { id: 'gull', name: 'Old Gull', value: 200, cost: 0, blurb: 'A single-engine float plane. Slow, but she always comes home.' },
-  { id: 'pelican', name: 'Pelican', value: 260, cost: 1200, blurb: 'A twin-engine flying boat with a proper hull. Much quicker over open water.' },
-  { id: 'clipper', name: 'Sky Clipper', value: 330, cost: 3500, blurb: 'A great four-engine flying boat, the queen of the ocean routes.' },
+/** slots: how many tank and hold upgrades the airframe can carry in total, so range and cargo compete. */
+export const AIRCRAFT: (Upgrade & { id: string; blurb: string; slots: number })[] = [
+  { id: 'gull', name: 'Old Gull', value: 200, cost: 0, slots: 2, blurb: 'A single-engine float plane. Slow, but she always comes home. Room for 2 upgrades.' },
+  { id: 'pelican', name: 'Pelican', value: 260, cost: 1200, slots: 4, blurb: 'A twin-engine patrol flying boat with a proper hull. Much quicker over open water. Room for 4 upgrades.' },
+  { id: 'clipper', name: 'Sky Clipper', value: 330, cost: 3500, slots: 5, blurb: 'A great four-engine flying boat, the queen of the ocean routes. Room for 5 upgrades.' },
 ];
 
 /** Fuel tank sizes. Range = fuel / PLANE.fuelPerUnit (about 22 map units per unit of fuel). */

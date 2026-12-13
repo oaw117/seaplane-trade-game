@@ -1,5 +1,5 @@
 // The HTML overlay: top bar, quest bar, dock location panels and short messages.
-import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, TOWN_SIZES, WORKSHOPS, STARTER_QUEST, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
+import { SHIP, SHIPYARDS, CREW, MAX_PILOTS, PILOT_FEE, PILOT_WAGE, TOWN_SIZES, WORKSHOPS, HOLDS, TANKS, STARTER_QUEST, GOODS, HARBORS, LANDMARKS, LANDMARK_BOUNTY, PLANE, QUESTS, TOWN_BOUNTY } from './data';
 import { weatherRumors, gossipRand } from './weather';
 import { CONTRACT_LABEL, acceptContract, offersAt, rep, repTitle } from './contracts';
 import {
@@ -35,6 +35,9 @@ import {
   noteAllPrices,
   buyWorkshop,
   collectWorkshop,
+  slotsUsed,
+  slotsFree,
+  removeUpgrade,
   completeStarter,
 } from './state';
 
@@ -124,10 +127,11 @@ function act(err: string | null) {
   renderPanel();
 }
 
-function button(label: string, onClick: () => void, disabled = false) {
+function button(label: string, onClick: () => void, disabled = false, cls = '') {
   const b = document.createElement('button');
   b.textContent = label;
   b.disabled = disabled;
+  if (cls) b.className = cls;
   b.onclick = onClick;
   return b;
 }
@@ -288,6 +292,7 @@ function renderPanel() {
     case 'hangar': {
       const plane = aircraft(s);
       body.append(para(`<b>${plane.name}</b>: ${plane.blurb}`));
+      body.append(para(`Upgrade slots: <b>${slotsUsed(s)} of ${plane.slots} used</b>. Every bigger tank or hold takes a slot, so choose between range and cargo. A bigger aircraft has more room.`, slotsFree(s) > 0 ? 'muted' : 'notice'));
       const kinds: [UpgradeKind, string][] = [
         ['aircraft', `Aircraft: ${plane.name} (speed ${plane.value})`],
         ['tank', `Fuel tank: ${fuelMax(s)} units (range about ${Math.round(fuelMax(s) / PLANE.fuelPerUnit)})`],
@@ -299,11 +304,20 @@ function renderPanel() {
         const next = nextUpgrade(s, kind);
         body.append(para(label));
         if (!next) body.append(button('Fully upgraded', () => {}, true));
+        else if (levels.includes(currentLevel(s, kind) + 1) && kind !== 'aircraft' && slotsFree(s) <= 0)
+          body.append(para(`No free slot for the ${next.name}. Take out a tank or hold upgrade first.`, 'muted'));
         else if (levels.includes(currentLevel(s, kind) + 1))
           body.append(button(`Buy ${next.name} ($${next.cost})`, () => act(buyUpgrade(s, kind, levels)), s.money < next.cost));
         else if (Math.max(...levels) <= currentLevel(s, kind))
           body.append(para(`You already have the best this hangar can fit. Ask around for a hangar that sells the ${next.name}.`, 'muted'));
         else body.append(para(`This hangar only fits bigger models. Get the ${next.name} somewhere else first.`, 'muted'));
+      }
+      // any hangar can take an upgrade out again
+      for (const kind of ['tank', 'hold'] as const) {
+        const lvl = currentLevel(s, kind);
+        if (lvl <= 0) continue;
+        const list = kind === 'tank' ? TANKS : HOLDS;
+        body.append(button(`Take out the ${list[lvl].name} (+$${Math.floor(list[lvl].cost / 2)})`, () => act(removeUpgrade(s, kind)), false, 'link'));
       }
       break;
     }

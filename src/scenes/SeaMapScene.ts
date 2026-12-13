@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import {
   isLand,
+  AIRCRAFT,
   CRESCENT,
   DISCOVER_RADIUS,
   FIND_RADIUS,
@@ -55,6 +56,10 @@ interface Target {
   harbor: HarborDef | null;
 }
 
+/** Other pilots fly the same aircraft you can buy, kitted out for range, and only hop between towns they can reach. */
+const NPC_RANGE: Record<string, number> = { gull: 1600, pelican: 2200, clipper: 3000 };
+type Traffic = { kind: 'ship' | 'plane'; x: number; y: number; tx: number; ty: number; speed: number; color: number; ac?: string; img?: Phaser.GameObjects.Image };
+
 /** How far you can see weather from the cockpit, in map units. */
 const SIGHT = 900;
 
@@ -85,7 +90,7 @@ export class SeaMapScene extends Phaser.Scene {
   private plumeGfx!: Phaser.GameObjects.Graphics;
   private inAsh = false;
   private nearEdge = false;
-  private traffic: { kind: 'ship' | 'plane'; x: number; y: number; tx: number; ty: number; speed: number; color: number }[] = [];
+  private traffic: Traffic[] = [];
   private trafficGfx!: Phaser.GameObjects.Graphics;
   private lastWindDay = -1;
   private intelMarks: Phaser.GameObjects.Text[] = [];
@@ -660,7 +665,8 @@ export class SeaMapScene extends Phaser.Scene {
     return [...HARBORS.map((h) => ({ x: h.x, y: h.y })), ...LANDMARKS.map((l) => ({ x: l.x, y: l.y }))];
   }
 
-  private newTraffic(kind: 'ship' | 'plane', anywhere = false) {
+  private newTraffic(kind: 'ship' | 'plane', anywhere = false, prev?: Traffic): Traffic {
+    if (kind === 'plane') return this.newPlaneTraffic(anywhere, prev);
     const pts = this.trafficPoints();
     const from = Phaser.Utils.Array.GetRandom(pts);
     let to = Phaser.Utils.Array.GetRandom(pts);
@@ -678,18 +684,46 @@ export class SeaMapScene extends Phaser.Scene {
     };
   }
 
+  /** A plane hops from town to town, but only on legs its model can fly. */
+  private newPlaneTraffic(anywhere: boolean, prev?: Traffic): Traffic {
+    const ac = prev?.ac ?? Phaser.Utils.Array.GetRandom(['gull', 'gull', 'pelican', 'pelican', 'clipper']);
+    const range = NPC_RANGE[ac];
+    const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y);
+    let from = prev ? HARBORS.reduce((best, h) => (dist(h, prev) < dist(best, prev) ? h : best), HARBORS[0]) : Phaser.Utils.Array.GetRandom(HARBORS);
+    let legs = HARBORS.filter((h) => h !== from && dist(h, from) <= range);
+    if (legs.length === 0) {
+      from = HARBORS[0];
+      legs = HARBORS.filter((h) => h !== from && dist(h, from) <= range);
+    }
+    const to = Phaser.Utils.Array.GetRandom(legs);
+    const k = anywhere ? Math.random() : 0;
+    const img = prev?.img ?? this.add.image(0, 0, planeIconKey(ac)).setDepth(9).setScale(0.5).setAlpha(0.95);
+    return {
+      kind: 'plane',
+      ac,
+      img,
+      x: from.x + (to.x - from.x) * k,
+      y: from.y + (to.y - from.y) * k,
+      tx: to.x,
+      ty: to.y,
+      speed: (AIRCRAFT.find((a) => a.id === ac)?.value ?? 200) * 0.6,
+      color: 0,
+    };
+  }
+
   private moveTraffic(dt: number) {
     const g = this.trafficGfx.clear();
     const move = !this.chartOpen;
     this.traffic = this.traffic.map((v) => {
       const d = Phaser.Math.Distance.Between(v.x, v.y, v.tx, v.ty);
-      if (d < 20) return this.newTraffic(v.kind);
+      if (d < 20) return this.newTraffic(v.kind, false, v);
       const a = Phaser.Math.Angle.Between(v.x, v.y, v.tx, v.ty);
       if (move) {
         v.x += Math.cos(a) * v.speed * dt;
         v.y += Math.sin(a) * v.speed * dt;
       }
-      this.drawTraffic(g, v, a);
+      if (v.img) v.img.setPosition(v.x, v.y).setRotation(a + Math.PI / 2);
+      else this.drawTraffic(g, v, a);
       return v;
     });
   }

@@ -479,8 +479,10 @@ export class DocksScene extends Phaser.Scene {
       radial(66, -116, 18, 24);
       prop(78, -116, 70);
       // wingtip float hanging down
-      g.lineStyle(3, INK).lineBetween(x + 160, y - 94, x + 158, y - 64);
-      g.fillStyle(CREAM).fillEllipse(x + 156, y - 58, 40, 12);
+      g.lineStyle(4, INK).lineBetween(x + 158, y - 96, x + 150, y + 14).lineBetween(x + 120, y - 96, x + 146, y + 10);
+      g.fillStyle(CREAM).fillPoints([V(126, 12), V(172, 12), V(180, 20), V(166, 28), V(132, 26)], true);
+      g.lineStyle(2, INK, 0.5).strokePoints([V(126, 12), V(172, 12), V(180, 20), V(166, 28), V(132, 26)], true);
+      g.lineStyle(2, 0xffffff, 0.4).strokeEllipse(x + 152, y + 28, 70, 8);
       // cockpit and bow window
       g.fillStyle(GLASS).fillPoints([V(70, -38), V(110, -38), V(128, -26), V(76, -26)], true);
       g.fillStyle(GLASS).fillCircle(x + 146, y - 16, 6);

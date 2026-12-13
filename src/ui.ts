@@ -185,6 +185,7 @@ function renderPanel() {
       const unknownLeft = HARBORS.some((x) => !s.known.includes(x.id));
       if (h.rumor && unknownLeft) body.append(para(`&ldquo;${h.rumor}&rdquo;`, 'rumor'));
       if (h.hangarRumor) body.append(para(`&ldquo;${h.hangarRumor}&rdquo;`, 'rumor'));
+      body.append(para('&ldquo;Keep clear of the grey storm clouds on your chart. They drift a little every day.&rdquo;', 'rumor'));
       break;
     }
     case 'hangar': {

@@ -55,3 +55,11 @@ body.in-docks #compass { display: none; }
 
 #panel h3 { margin: 12px 0 4px; font-size: 15px; color: #0b3d5c; }
 .late { color: #c0392b; }
+
+#nav { position: fixed; left: 12px; bottom: 14px; display: flex; gap: 10px; align-items: center; z-index: 2; }
+#heading { background: rgba(11, 61, 92, 0.85); padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+body.in-docks #nav { display: none; }
+body.chart-open #btn-chart { background: #c0392b; color: #fff; }
+body.chart-open #btn-chart::after { content: ' (close)'; }
+
+@media (max-width: 480px) { #hud { gap: 8px; font-size: 13px; padding: 8px 6px; } .bar { width: 50px; } }

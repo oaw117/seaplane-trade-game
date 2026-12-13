@@ -271,3 +271,8 @@ export const TOWN_NEEDS: Record<string, [GoodId, number][]> = {
 };
 export const TOWN_SIZES = ['Village', 'Town', 'Busy port', 'Island capital'];
 export const NEED_BONUS = 1.25; // a town pays this much more for what it needs
+
+export const STORM_COUNT = 4;
+export const STORM_SPEED_FACTOR = 0.55; // planes crawl through storms
+export const STORM_WEAR_FACTOR = 4; // and take a beating
+export const STORM_DRIFT = 300; // map units a storm drifts per day

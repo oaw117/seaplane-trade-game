@@ -13,6 +13,10 @@ import {
   REVEAL_RADIUS,
   START_REVEAL_RADIUS,
   TOW_FEE,
+  STORM_COUNT,
+  STORM_DRIFT,
+  STORM_SPEED_FACTOR,
+  STORM_WEAR_FACTOR,
   TOWN_BOUNTY,
   LANDMARK_BOUNTY,
   WORLD_HEIGHT,
@@ -31,7 +35,8 @@ const SEA = 0x1d6fa3;
 const LAND = 0xe9d8a6;
 const LAND_EDGE = 0xa9915a;
 const HARBOR_TAP_RADIUS = 110;
-const TAP_SLOP = 12; // pixels a finger can move and still count as a tap rather than a drag
+const TAP_SLOP = 12;
+const FLY_ZOOM = 1; // the normal flying view is close in; open the chart to see the whole sea // pixels a finger can move and still count as a tap rather than a drag
 const FOG_RES = 8; // fog texture is 1/8 of world size, which also gives it soft edges
 const REVEAL_STEP = 140; // record a revealed point every this many units flown
 
@@ -56,6 +61,9 @@ export class SeaMapScene extends Phaser.Scene {
   private dragStart: { x: number; y: number; scrollX: number; scrollY: number } | null = null;
   private dragging = false;
   private saveTimer = 0;
+  private chartOpen = false;
+  private stormGfx!: Phaser.GameObjects.Graphics;
+  private inStorm = false;
 
   constructor() {
     super('SeaMap');
@@ -74,9 +82,12 @@ export class SeaMapScene extends Phaser.Scene {
     this.route = this.add.graphics().setDepth(11);
     this.range = this.add.circle(0, 0, 10).setStrokeStyle(6, 0xfdf6e3, 0.35).setDepth(11);
     createPlaneIcons(this);
-    this.plane = this.add.image(this.s.x, this.s.y, planeIconKey(aircraft(this.s).id)).setDepth(12);
+    this.plane = this.add.image(this.s.x, this.s.y, planeIconKey(aircraft(this.s).id)).setDepth(12).setScale(0.7);
 
     this.createFog();
+    this.stormGfx = this.add.graphics().setDepth(11);
+    while (this.s.storms.length < STORM_COUNT) this.s.storms.push(this.newStorm());
+    this.drawStorms();
     this.discoverLandmarksNear(this.s.x, this.s.y, REVEAL_RADIUS, false);
     for (const h of HARBORS.filter((x) => x.startsKnown)) this.discoverLandmarksNear(h.x, h.y, START_REVEAL_RADIUS, false);
     this.refreshHarbors();
@@ -86,25 +97,34 @@ export class SeaMapScene extends Phaser.Scene {
     this.scale.on('resize', () => this.fitCamera());
     this.setupInput();
 
+    document.getElementById('btn-chart')!.onclick = () => this.toggleChart(!this.chartOpen);
     updateHud(this.s);
     this.updateRange();
+    this.range.setVisible(false);
+    this.updateHeadingReadout();
     if (this.s.dockedAt) this.time.delayedCall(0, () => this.openHarbor(this.s.dockedAt!, false));
     save(this.s);
   }
 
   update(_time: number, deltaMs: number) {
-    if (!this.target) return;
+    if (!this.target || this.chartOpen) return;
     const dt = deltaMs / 1000;
     const dist = Phaser.Math.Distance.Between(this.s.x, this.s.y, this.target.x, this.target.y);
-    const step = Math.min(dist, aircraft(this.s).value * dt);
+    const storm = this.stormAt(this.s.x, this.s.y);
+    if (storm && !this.inStorm) toast('Into the storm! Rough air slows you down and batters the plane.');
+    this.inStorm = !!storm;
+    const speed = aircraft(this.s).value * (storm ? STORM_SPEED_FACTOR : 1);
+    const step = Math.min(dist, speed * dt);
 
     if (step > 0) {
       const a = Phaser.Math.Angle.Between(this.s.x, this.s.y, this.target.x, this.target.y);
       this.s.x += Math.cos(a) * step;
       this.s.y += Math.sin(a) * step;
       this.s.fuel = Math.max(0, this.s.fuel - fuelNeeded(this.s, step));
-      wear(this.s, step);
-      this.s.day += step * DAYS_PER_UNIT;
+      wear(this.s, step * (storm ? STORM_WEAR_FACTOR : 1));
+      const days = step * DAYS_PER_UNIT;
+      this.s.day += days;
+      this.moveStorms(days);
       this.plane.setPosition(this.s.x, this.s.y);
       this.drawRoute();
       this.revealAroundPlane();
@@ -120,7 +140,12 @@ export class SeaMapScene extends Phaser.Scene {
       save(this.s);
     }
 
-    if (dist - step < 0.5) this.arrive();
+    if (this.s.fuel <= 0 && this.target && !this.target.harbor) {
+      this.target = { x: this.s.x, y: this.s.y, harbor: null };
+    } else if (this.s.fuel <= 0 && this.target?.harbor) {
+      this.target = { x: this.s.x, y: this.s.y, harbor: null };
+    }
+    if (dist - step < 0.5 || (this.target && this.target.x === this.s.x && this.target.y === this.s.y)) this.arrive();
   }
 
   // ---- input and travel ----
@@ -135,9 +160,8 @@ export class SeaMapScene extends Phaser.Scene {
       const dx = p.x - this.dragStart.x;
       const dy = p.y - this.dragStart.y;
       if (!this.dragging && Math.hypot(dx, dy) > TAP_SLOP) this.dragging = true;
-      if (this.dragging) {
+      if (this.dragging && this.chartOpen) {
         const cam = this.cameras.main;
-        cam.stopFollow();
         cam.scrollX = this.dragStart.scrollX - dx / cam.zoom;
         cam.scrollY = this.dragStart.scrollY - dy / cam.zoom;
       }
@@ -149,58 +173,70 @@ export class SeaMapScene extends Phaser.Scene {
     // mouse wheel zoom on PC
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
       const cam = this.cameras.main;
-      cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.9 : 1.1), this.minZoom(), 1.2));
+      if (this.chartOpen) cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.9 : 1.1), 0.08, 1));
     });
   }
 
   private onTap(wx: number, wy: number) {
-    if (this.target) return; // already flying
+    if (this.chartOpen) return;
 
     const harbor = HARBORS.find(
       (h) => this.s.known.includes(h.id) && Phaser.Math.Distance.Between(wx, wy, h.x, h.y) < HARBOR_TAP_RADIUS,
     );
-    if (harbor && harbor.id === this.s.dockedAt) {
+    if (harbor && harbor.id === this.s.dockedAt && !this.target) {
       this.openHarbor(harbor.id);
       return;
     }
+    if (this.s.fuel <= 0) return;
 
-    const tx = harbor ? harbor.x : wx;
-    const ty = harbor ? harbor.y : wy;
-    const need = fuelNeeded(this.s, Phaser.Math.Distance.Between(this.s.x, this.s.y, tx, ty));
-    if (need > this.s.fuel) {
-      toast(harbor ? `Not enough fuel to reach ${harbor.name}.` : 'Too far for the fuel you have.');
-      return;
+    let tx = harbor ? harbor.x : wx;
+    let ty = harbor ? harbor.y : wy;
+    if (!harbor) {
+      // Open water: set a heading and keep flying that way to the edge of the chart.
+      const a = Phaser.Math.Angle.Between(this.s.x, this.s.y, wx, wy);
+      const far = WORLD_WIDTH * 2;
+      tx = Phaser.Math.Clamp(this.s.x + Math.cos(a) * far, 0, WORLD_WIDTH);
+      ty = Phaser.Math.Clamp(this.s.y + Math.sin(a) * far, 0, WORLD_HEIGHT);
+      // clamp along the line, not per axis, so the heading stays true
+      const tMax = Math.min(
+        Math.cos(a) > 0 ? (WORLD_WIDTH - this.s.x) / Math.cos(a) : Math.cos(a) < 0 ? -this.s.x / Math.cos(a) : Infinity,
+        Math.sin(a) > 0 ? (WORLD_HEIGHT - this.s.y) / Math.sin(a) : Math.sin(a) < 0 ? -this.s.y / Math.sin(a) : Infinity,
+      );
+      tx = this.s.x + Math.cos(a) * tMax;
+      ty = this.s.y + Math.sin(a) * tMax;
     }
-
-    // Exploring past the point of no return is allowed, but ask first.
-    if (!harbor && need + this.fuelToNearestHarbor(tx, ty) > this.s.fuel) {
-      const same = this.pendingRisky && Phaser.Math.Distance.Between(this.pendingRisky.x, this.pendingRisky.y, wx, wy) < 150;
-      if (!same) {
-        this.pendingRisky = { x: wx, y: wy };
-        toast(`You won't have fuel to get back. Tap again to go anyway (a tow home costs $${TOW_FEE}).`);
-        return;
-      }
-    }
-    this.pendingRisky = null;
 
     this.target = { x: tx, y: ty, harbor: harbor ?? null };
     this.s.dockedAt = null;
     this.plane.rotation = Phaser.Math.Angle.Between(this.s.x, this.s.y, tx, ty) + Math.PI / 2;
-    this.range.setVisible(false);
-    this.cameras.main.startFollow(this.plane, true, 0.08, 0.08);
+    this.updateHeadingReadout();
     this.drawRoute();
+  }
+
+  private updateHeadingReadout() {
+    const el = document.getElementById('heading')!;
+    if (!this.target) {
+      el.textContent = this.s.dockedAt ? 'Docked' : 'Landed on the water';
+      return;
+    }
+    const deg = (Phaser.Math.RadToDeg(Phaser.Math.Angle.Between(this.s.x, this.s.y, this.target.x, this.target.y)) + 90 + 360) % 360;
+    const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const dest = this.target.harbor ? ` to ${this.target.harbor.name}` : '';
+    el.textContent = `Heading ${names[Math.round(deg / 45) % 8]} (${Math.round(deg)}°)${dest}`;
   }
 
   private arrive() {
     const t = this.target!;
     this.target = null;
-    this.cameras.main.stopFollow();
     this.route.clear();
     if (t.harbor) {
       this.dock(t.harbor.id);
-    } else if (this.s.fuel + 0.01 < this.fuelToNearestHarbor(this.s.x, this.s.y)) {
+    } else if (this.s.fuel <= 0.01) {
       this.towHome();
+    } else {
+      toast('You set down on the water at the edge of the chart.');
     }
+    this.updateHeadingReadout();
     this.updateRange();
     updateHud(this.s);
     save(this.s);
@@ -212,7 +248,6 @@ export class SeaMapScene extends Phaser.Scene {
     for (const m of deliverContracts(this.s, id)) toast(m);
     updateHud(this.s);
     this.openHarbor(id);
-    this.centerView(true);
   }
 
   /** Centre on the plane; while docked, shift the view so the plane sits above the harbor panel. */
@@ -259,6 +294,50 @@ export class SeaMapScene extends Phaser.Scene {
     }
   }
 
+  // ---- weather ----
+
+  private newStorm() {
+    const a = Math.random() * Math.PI * 2;
+    return {
+      x: Math.random() * WORLD_WIDTH,
+      y: Math.random() * WORLD_HEIGHT,
+      r: 220 + Math.random() * 220,
+      dx: Math.cos(a),
+      dy: Math.sin(a),
+    };
+  }
+
+  private stormAt(x: number, y: number) {
+    return this.s.storms.find((st) => Phaser.Math.Distance.Between(x, y, st.x, st.y) < st.r);
+  }
+
+  /** Storms drift across the sea as days pass and blow themselves out at the edges. */
+  private moveStorms(days: number) {
+    this.s.storms = this.s.storms.map((st) => {
+      const x = st.x + st.dx * STORM_DRIFT * days;
+      const y = st.y + st.dy * STORM_DRIFT * days;
+      const out = x < -st.r || y < -st.r || x > WORLD_WIDTH + st.r || y > WORLD_HEIGHT + st.r;
+      return out ? this.newStorm() : { ...st, x, y };
+    });
+    this.drawStorms();
+  }
+
+  private drawStorms() {
+    const g = this.stormGfx.clear();
+    const t = this.time.now / 1000;
+    for (const st of this.s.storms) {
+      g.fillStyle(0x566573, 0.42).fillCircle(st.x, st.y, st.r);
+      g.fillStyle(0x34495e, 0.35).fillCircle(st.x + st.r * 0.2, st.y - st.r * 0.15, st.r * 0.6);
+      g.lineStyle(4, 0xd6eaf8, 0.5);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + t * 0.2;
+        const rx = st.x + Math.cos(a) * st.r * 0.6;
+        const ry = st.y + Math.sin(a) * st.r * 0.6;
+        g.lineBetween(rx, ry, rx - 14, ry + 34);
+      }
+    }
+  }
+
   private discoverLandmarksNear(x: number, y: number, radius: number, announce: boolean) {
     for (const l of LANDMARKS) {
       if (this.s.landmarks.includes(l.id)) continue;
@@ -301,7 +380,8 @@ export class SeaMapScene extends Phaser.Scene {
         document.body.classList.remove('in-docks');
         this.plane.setTexture(planeIconKey(aircraft(this.s).id)); // in case a new aircraft was bought
         this.updateRange();
-        this.centerView();
+        this.range.setVisible(false);
+        this.updateHeadingReadout();
         this.cameras.main.resetFX();
         this.cameras.main.fadeIn(300);
         toast('Tap a town or open water to fly there.');
@@ -478,7 +558,7 @@ export class SeaMapScene extends Phaser.Scene {
 
   private updateRange() {
     const r = this.s.fuel / fuelNeeded(this.s, 1);
-    this.range.setPosition(this.s.x, this.s.y).setRadius(r).setVisible(!this.target);
+    this.range.setPosition(this.s.x, this.s.y).setRadius(r);
   }
 
   private drawRoute() {
@@ -495,8 +575,30 @@ export class SeaMapScene extends Phaser.Scene {
 
   private fitCamera() {
     const cam = this.cameras.main;
-    cam.setZoom(Math.max(this.minZoom(), 0.3));
-    this.centerView();
+    if (this.chartOpen) {
+      const { width, height } = this.scale;
+      cam.removeBounds();
+      cam.setZoom(Math.min(width / WORLD_WIDTH, (height - 90) / WORLD_HEIGHT)); // whole chart on screen
+      cam.centerOn(WORLD_WIDTH / 2, WORLD_HEIGHT / 2);
+    } else {
+      cam.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+      cam.setZoom(FLY_ZOOM);
+      cam.startFollow(this.plane, true, 0.12, 0.12);
+    }
+  }
+
+  /** The big chart: zoomed right out, flight paused, drag to look around. */
+  private toggleChart(open: boolean) {
+    this.chartOpen = open;
+    document.body.classList.toggle('chart-open', open);
+    const cam = this.cameras.main;
+    if (open) cam.stopFollow();
+    this.plane.setScale(open ? 2.2 : 0.7);
+    this.range.setVisible(open);
+    this.updateRange();
+    for (const t of this.harborLabels.values()) t.setScale(open ? 1.8 : 1);
+    for (const t of this.landmarkLabels.values()) t.setScale(open ? 1.6 : 1);
+    this.fitCamera();
   }
 }
 

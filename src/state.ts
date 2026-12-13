@@ -40,6 +40,7 @@ export interface GameState {
   offers: Record<string, { day: number; list: import('./contracts').Contract[] }>;
   growth: Record<string, { stage: number; delivered: number }>;
   growthNews?: string; // set when a town just grew, so the UI can celebrate
+  storms: { x: number; y: number; r: number; dx: number; dy: number }[];
   activeQuest: string | null;
   doneQuests: string[];
 }
@@ -76,6 +77,7 @@ export function newGame(): GameState {
     contracts: [],
     offers: {},
     growth: {},
+    storms: [],
     activeQuest: null,
     doneQuests: [],
   };

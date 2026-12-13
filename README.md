@@ -22,6 +22,8 @@ Then open the address it prints (on your phone too, if it's on the same Wi-Fi).
 
 - You start at Port Halcyon on Crescent Island with $100 and a small fuel tank. Coral Bay is the other starting city.
 - The sea is hidden under fog and clears as you fly over it. Towns are charted when you fly close to them.
+- Landing at a town takes you to a side view of its docks. Tap a building to visit it: the fuel dock, repair shed, market, tavern (gossip about prices and places), harbor master's office (missing-ship notices) and, in the two big cities, the hangar. Drag sideways to look along the docks.
+- Flying wears your plane down, and a worn plane burns more fuel. Get it patched up at the repair shed.
 - Buy goods where they're cheap, tap another town to fly there, and sell where they're dear. Prices drop as you sell and slowly recover.
 - Flying burns fuel. The faint circle shows how far you can go. You can fly past the point of no return to explore, but if you run dry a fishing boat tows you home for a fee.
 - Upgrade your fuel tank and cargo hold at the hangars in the two starting cities. Bigger tanks open up Turtle Cay and Lantern Atoll, and eventually remote Far Reef.

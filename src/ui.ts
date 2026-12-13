@@ -1,7 +1,8 @@
-// The HTML overlay: top bar (money, fuel, cargo), the harbor market panel and short messages.
-import { GOODS, HARBORS, QUESTS } from './data';
+// The HTML overlay: top bar, quest bar, dock location panels and short messages.
+import { FUEL_PRICE, GOODS, HARBORS, PLANE, QUESTS } from './data';
 import {
   GameState,
+  UpgradeKind,
   buy,
   buyPrice,
   buyUpgrade,
@@ -9,14 +10,17 @@ import {
   cargoMax,
   fuelMax,
   nextUpgrade,
-  UpgradeKind,
   refuel,
   refuelCost,
+  repair,
+  repairCost,
   sell,
   sellPrice,
 } from './state';
 
 const $ = (id: string) => document.getElementById(id)!;
+
+// ---- messages ----
 
 // Messages queue up so one never hides another (e.g. finding a ship, then being towed home).
 const toastQueue: string[] = [];
@@ -40,145 +44,203 @@ function nextToast() {
   window.setTimeout(nextToast, toastQueue.length > 0 ? 2200 : 2800);
 }
 
+// ---- top bar ----
+
 export function updateHud(s: GameState) {
   $('hud-money').textContent = `$${Math.floor(s.money)}`;
   ($('hud-fuel') as HTMLElement).style.width = `${(s.fuel / fuelMax(s)) * 100}%`;
   $('hud-cargo').textContent = `Hold ${cargoCount(s)}/${cargoMax(s)}`;
-  updateQuestBar(s);
-}
-
-function updateQuestBar(s: GameState) {
-  const bar = $('quest');
+  $('hud-condition').textContent = `Plane ${Math.round(s.condition)}%`;
   const q = QUESTS.find((x) => x.id === s.activeQuest);
+  const bar = $('quest');
   bar.classList.toggle('hidden', !q);
   if (q) bar.innerHTML = `<b>Searching for ${q.ship}</b> ($${q.reward} reward)<br>${q.hints.join(' ')}`;
 }
 
-export interface HarborCallbacks {
-  onChange: () => void; // something was bought, sold or refuelled
-  onDepart: () => void;
+// ---- dock locations ----
+
+export type LocationId = 'market' | 'fuel' | 'repairs' | 'tavern' | 'hangar' | 'office';
+
+export const LOCATION_NAMES: Record<LocationId, string> = {
+  market: 'Market',
+  fuel: 'Fuel dock',
+  repairs: 'Repair shed',
+  tavern: 'Tavern',
+  hangar: 'Hangar',
+  office: "Harbor master's office",
+};
+
+export interface PanelContext {
+  s: GameState;
+  harborId: string;
+  onChange: () => void; // money, cargo, fuel or quests changed
   onReset: () => void;
 }
 
-export function showHarbor(s: GameState, harborId: string, cb: HarborCallbacks) {
-  const h = HARBORS.find((x) => x.id === harborId)!;
-  $('harbor-name').textContent = h.name;
-  $('harbor-blurb').textContent = h.blurb;
-  const unknownTarget = h.rumor && HARBORS.some((x) => !s.known.includes(x.id));
-  $('harbor-rumor').textContent = unknownTarget ? h.rumor! : '';
+let current: { loc: LocationId; ctx: PanelContext } | null = null;
 
-  const render = () => {
-    const body = $('market');
-    body.innerHTML = '';
-    for (const g of GOODS) {
-      const base = h.basePrices[g.id];
-      const sp = sellPrice(s, h.id, g.id);
-      const bp = buyPrice(s, h.id, g.id);
-      const tr = document.createElement('tr');
-      const cls = sp < base * 0.95 ? 'cheap' : sp > base * 1.05 ? 'dear' : '';
-      tr.innerHTML = `<td>${g.name}</td><td>$${bp}</td><td class="${cls}">$${sp}</td><td>${s.cargo[g.id]}</td><td></td>`;
-      const cell = tr.lastElementChild!;
-      const bBuy = document.createElement('button');
-      bBuy.textContent = 'Buy';
-      bBuy.disabled = s.money < bp || cargoCount(s) >= cargoMax(s);
-      bBuy.onclick = () => act(buy(s, h.id, g.id));
-      const bSell = document.createElement('button');
-      bSell.textContent = 'Sell';
-      bSell.disabled = s.cargo[g.id] <= 0;
-      bSell.onclick = () => act(sell(s, h.id, g.id));
-      cell.append(bBuy, bSell);
-      body.append(tr);
+export function openLocation(loc: LocationId, ctx: PanelContext) {
+  current = { loc, ctx };
+  $('panel-title').textContent = LOCATION_NAMES[loc];
+  ($('btn-panel-close') as HTMLButtonElement).onclick = closeLocation;
+  renderPanel();
+  $('panel').classList.remove('hidden');
+}
+
+export function closeLocation() {
+  current = null;
+  $('panel').classList.add('hidden');
+}
+
+function act(err: string | null) {
+  if (err) toast(err);
+  current?.ctx.onChange();
+  renderPanel();
+}
+
+function button(label: string, onClick: () => void, disabled = false) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.disabled = disabled;
+  b.onclick = onClick;
+  return b;
+}
+
+function para(html: string, cls = '') {
+  const p = document.createElement('p');
+  p.innerHTML = html;
+  if (cls) p.className = cls;
+  return p;
+}
+
+function renderPanel() {
+  if (!current) return;
+  const { loc, ctx } = current;
+  const body = $('panel-body');
+  body.innerHTML = '';
+  const h = HARBORS.find((x) => x.id === ctx.harborId)!;
+  const s = ctx.s;
+
+  switch (loc) {
+    case 'market': {
+      body.append(para(`Hold: ${cargoCount(s)} of ${cargoMax(s)} crates.`, 'muted'));
+      const table = document.createElement('table');
+      table.innerHTML = '<thead><tr><th>Goods</th><th>Buy</th><th>Sell</th><th>Held</th><th></th></tr></thead>';
+      const tbody = document.createElement('tbody');
+      for (const g of GOODS) {
+        const base = h.basePrices[g.id];
+        const sp = sellPrice(s, h.id, g.id);
+        const bp = buyPrice(s, h.id, g.id);
+        const cls = sp < base * 0.95 ? 'cheap' : sp > base * 1.05 ? 'dear' : '';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${g.name}</td><td>$${bp}</td><td class="${cls}">$${sp}</td><td>${s.cargo[g.id]}</td><td></td>`;
+        tr.lastElementChild!.append(
+          button('Buy', () => act(buy(s, h.id, g.id)), s.money < bp || cargoCount(s) >= cargoMax(s)),
+          button('Sell', () => act(sell(s, h.id, g.id)), s.cargo[g.id] <= 0),
+        );
+        tbody.append(tr);
+      }
+      table.append(tbody);
+      body.append(table);
+      body.append(para('Green prices are below normal here, red are above. Selling lowers the price.', 'muted'));
+      break;
     }
-    const rb = $('btn-refuel') as HTMLButtonElement;
-    const cost = refuelCost(s);
-    rb.textContent = cost > 0 ? `Refuel ($${cost})` : 'Tank full';
-    rb.disabled = cost === 0 || s.money < 1;
-
-    renderNotices();
-
-    const hangar = $('hangar');
-    hangar.classList.toggle('hidden', !h.hangar);
-    if (h.hangar) {
-      const list = $('hangar-list');
-      list.innerHTML = '';
+    case 'fuel': {
+      const cost = refuelCost(s);
+      body.append(para(`Tank: ${Math.round(s.fuel)} of ${fuelMax(s)} units. Fuel costs $${FUEL_PRICE} a unit.`));
+      body.append(button(cost > 0 ? `Fill the tank ($${cost})` : 'The tank is full', () => act(refuel(s)), cost === 0 || s.money < 1));
+      break;
+    }
+    case 'repairs': {
+      const cost = repairCost(s);
+      body.append(para(`The ${PLANE.name} is at ${Math.round(s.condition)}% condition.`));
+      body.append(para('A worn plane burns more fuel, so long trips get shorter. The mechanic patches you up for a fee.', 'muted'));
+      body.append(button(cost > 0 ? `Full repair ($${cost})` : 'Nothing to fix', () => act(repair(s)), cost === 0 || s.money < 1));
+      break;
+    }
+    case 'tavern': {
+      body.append(para('Pilots and sailors trade gossip over a cold drink.', 'muted'));
+      for (const tip of priceTips(s, h.id)) body.append(para(`&ldquo;${tip}&rdquo;`, 'rumor'));
+      const unknownLeft = HARBORS.some((x) => !s.known.includes(x.id));
+      if (h.rumor && unknownLeft) body.append(para(`&ldquo;${h.rumor}&rdquo;`, 'rumor'));
+      break;
+    }
+    case 'hangar': {
+      if (!h.hangar) {
+        body.append(para('There is no hangar here. Upgrades are sold in Port Halcyon and Coral Bay.', 'muted'));
+        break;
+      }
       const kinds: [UpgradeKind, string][] = [
-        ['tank', `Fuel tank (range ${Math.round(fuelMax(s) * 22)})`],
-        ['hold', `Cargo hold (${cargoMax(s)} crates)`],
+        ['tank', `Fuel tank: ${fuelMax(s)} units (range about ${Math.round(fuelMax(s) / PLANE.fuelPerUnit)})`],
+        ['hold', `Cargo hold: ${cargoMax(s)} crates`],
       ];
       for (const [kind, label] of kinds) {
         const next = nextUpgrade(s, kind);
-        const row = document.createElement('div');
-        row.className = 'hangar-row';
-        row.innerHTML = `<span>${label}</span>`;
-        const b = document.createElement('button');
-        if (next) {
-          b.textContent = `${next.name}: $${next.cost}`;
-          b.disabled = s.money < next.cost;
-          b.onclick = () => act(buyUpgrade(s, kind));
-        } else {
-          b.textContent = 'Fully upgraded';
-          b.disabled = true;
-        }
-        row.append(b);
-        list.append(row);
+        body.append(para(label));
+        body.append(
+          next
+            ? button(`Buy ${next.name} ($${next.cost})`, () => act(buyUpgrade(s, kind)), s.money < next.cost)
+            : button('Fully upgraded', () => {}, true),
+        );
       }
+      break;
     }
-  };
-
-  const renderNotices = () => {
-    const box = $('notices');
-    box.innerHTML = '';
-    const active = QUESTS.find((q) => q.id === s.activeQuest);
-    const offered = QUESTS.filter((q) => q.offeredAt === h.id && !s.doneQuests.includes(q.id) && q.id !== s.activeQuest);
-    if (!active && offered.length === 0) {
-      box.innerHTML = '<p class="muted">No missing ships reported here.</p>';
-      return;
+    case 'office': {
+      const active = QUESTS.find((q) => q.id === s.activeQuest);
+      const offered = QUESTS.filter((q) => q.offeredAt === h.id && !s.doneQuests.includes(q.id) && q.id !== s.activeQuest);
+      if (active) {
+        const div = document.createElement('div');
+        div.className = 'notice';
+        div.innerHTML = `<b>You are searching for ${active.ship}</b> ($${active.reward})<br>${active.hints.join(' ')}`;
+        div.append(
+          button('Give up the search', () => {
+            s.activeQuest = null;
+            act(null);
+          }),
+        );
+        body.append(div);
+      }
+      for (const q of offered) {
+        const div = document.createElement('div');
+        div.className = 'notice';
+        div.innerHTML = `<b>Missing: ${q.ship}</b> ($${q.reward} reward)<br>${q.hints[0]}`;
+        div.append(
+          button(
+            active ? 'Finish your current search first' : 'Join the search',
+            () => {
+              s.activeQuest = q.id;
+              act(null);
+            },
+            !!active,
+          ),
+        );
+        body.append(div);
+      }
+      if (!active && offered.length === 0) body.append(para('No missing ships reported here right now.', 'muted'));
+      const reset = button('Start a new game', () => {
+        if (window.confirm('Start over? Your current progress will be lost.')) ctx.onReset();
+      });
+      reset.className = 'link';
+      body.append(reset);
+      break;
     }
-    if (active) {
-      const div = document.createElement('div');
-      div.className = 'notice';
-      div.innerHTML = `<b>Searching for ${active.ship}</b> ($${active.reward})<br>${active.hints.join(' ')}`;
-      const b = document.createElement('button');
-      b.textContent = 'Give up the search';
-      b.onclick = () => {
-        s.activeQuest = null;
-        act(null);
-      };
-      div.append(b);
-      box.append(div);
-    }
-    for (const q of offered) {
-      const div = document.createElement('div');
-      div.className = 'notice';
-      div.innerHTML = `<b>Missing: ${q.ship}</b> ($${q.reward} reward)<br>${q.hints[0]}`;
-      const b = document.createElement('button');
-      b.textContent = active ? 'Finish your current search first' : 'Join the search';
-      b.disabled = !!active;
-      b.onclick = () => {
-        s.activeQuest = q.id;
-        act(null);
-      };
-      div.append(b);
-      box.append(div);
-    }
-  };
-
-  const act = (err: string | null) => {
-    if (err) toast(err);
-    cb.onChange();
-    render();
-  };
-
-  ($('btn-refuel') as HTMLButtonElement).onclick = () => act(refuel(s));
-  ($('btn-depart') as HTMLButtonElement).onclick = () => cb.onDepart();
-  ($('btn-reset') as HTMLButtonElement).onclick = () => {
-    if (window.confirm('Start over? Your current progress will be lost.')) cb.onReset();
-  };
-
-  render();
-  $('harbor').classList.remove('hidden');
+  }
 }
 
-export function hideHarbor() {
-  $('harbor').classList.add('hidden');
+/** Gossip about where goods sell well, based on the real prices at towns you know. */
+function priceTips(s: GameState, here: string): string[] {
+  const tips: { gain: number; text: string }[] = [];
+  for (const g of GOODS) {
+    const cost = buyPrice(s, here, g.id);
+    for (const other of HARBORS) {
+      if (other.id === here || !s.known.includes(other.id)) continue;
+      const price = sellPrice(s, other.id, g.id);
+      const gain = price - cost;
+      if (gain > 0) tips.push({ gain, text: `${g.name} is fetching $${price} a crate in ${other.name}.` });
+    }
+  }
+  tips.sort((a, b) => b.gain - a.gain);
+  const out = tips.slice(0, 2).map((t) => t.text);
+  if (out.length === 0) out.push("Nothing here is worth hauling to the towns you know. Try selling what you're carrying.");
+  return out;
 }

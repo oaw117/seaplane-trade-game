@@ -16,8 +16,9 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../data';
-import { GameState, fuelNeeded, load, newGame, recoverPrices, resetSave, save } from '../state';
-import { hideHarbor, showHarbor, toast, updateHud } from '../ui';
+import { GameState, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
+import { toast, updateHud } from '../ui';
+import { DocksData } from './DocksScene';
 
 // Top-down sea chart under fog. Tap a town (or open water) to fly there; the fog clears as you fly.
 // Everything is placeholder shapes until real art arrives.
@@ -85,7 +86,7 @@ export class SeaMapScene extends Phaser.Scene {
 
     updateHud(this.s);
     this.updateRange();
-    if (this.s.dockedAt) this.openHarbor(this.s.dockedAt);
+    if (this.s.dockedAt) this.time.delayedCall(0, () => this.openHarbor(this.s.dockedAt!, false));
     save(this.s);
   }
 
@@ -99,7 +100,8 @@ export class SeaMapScene extends Phaser.Scene {
       const a = Phaser.Math.Angle.Between(this.s.x, this.s.y, this.target.x, this.target.y);
       this.s.x += Math.cos(a) * step;
       this.s.y += Math.sin(a) * step;
-      this.s.fuel = Math.max(0, this.s.fuel - fuelNeeded(step));
+      this.s.fuel = Math.max(0, this.s.fuel - fuelNeeded(this.s, step));
+      wear(this.s, step);
       this.plane.setPosition(this.s.x, this.s.y);
       this.drawRoute();
       this.revealAroundPlane();
@@ -161,7 +163,7 @@ export class SeaMapScene extends Phaser.Scene {
 
     const tx = harbor ? harbor.x : wx;
     const ty = harbor ? harbor.y : wy;
-    const need = fuelNeeded(Phaser.Math.Distance.Between(this.s.x, this.s.y, tx, ty));
+    const need = fuelNeeded(this.s, Phaser.Math.Distance.Between(this.s.x, this.s.y, tx, ty));
     if (need > this.s.fuel) {
       toast(harbor ? `Not enough fuel to reach ${harbor.name}.` : 'Too far for the fuel you have.');
       return;
@@ -180,7 +182,6 @@ export class SeaMapScene extends Phaser.Scene {
 
     this.target = { x: tx, y: ty, harbor: harbor ?? null };
     this.s.dockedAt = null;
-    hideHarbor();
     this.plane.rotation = Phaser.Math.Angle.Between(this.s.x, this.s.y, tx, ty) + Math.PI / 2;
     this.range.setVisible(false);
     this.cameras.main.startFollow(this.plane, true, 0.08, 0.08);
@@ -236,7 +237,7 @@ export class SeaMapScene extends Phaser.Scene {
 
   private fuelToNearestHarbor(x: number, y: number) {
     const h = this.nearestKnownHarbor(x, y);
-    return fuelNeeded(Phaser.Math.Distance.Between(x, y, h.x, h.y));
+    return fuelNeeded(this.s, Phaser.Math.Distance.Between(x, y, h.x, h.y));
   }
 
   private checkDiscoveries() {
@@ -275,24 +276,44 @@ export class SeaMapScene extends Phaser.Scene {
     }
   }
 
-  private openHarbor(id: string) {
-    showHarbor(this.s, id, {
+  /** Fade to the side view of the town's docks; the sea map sleeps until you take off. */
+  private openHarbor(id: string, fade = true) {
+    const data: DocksData = {
+      s: this.s,
+      harborId: id,
       onChange: () => {
         updateHud(this.s);
-        this.updateRange();
         save(this.s);
       },
-      onDepart: () => {
-        hideHarbor();
+      onLeave: () => {
+        this.scene.stop('Docks');
+        this.scene.wake();
+        document.body.classList.remove('in-docks');
+        this.updateRange();
+        this.centerView();
+        this.cameras.main.resetFX();
+        this.cameras.main.fadeIn(300);
         toast('Tap a town or open water to fly there.');
       },
       onReset: () => {
+        this.scene.stop('Docks');
+        document.body.classList.remove('in-docks');
         resetSave();
         this.s = newGame();
         save(this.s);
+        this.scene.wake();
         this.scene.restart();
       },
-    });
+    };
+    const go = () => {
+      document.body.classList.add('in-docks');
+      this.scene.launch('Docks', data);
+      this.scene.sleep();
+    };
+    if (fade) {
+      this.cameras.main.fadeOut(350);
+      this.cameras.main.once('camerafadeoutcomplete', go);
+    } else go();
   }
 
   // ---- fog of war ----
@@ -445,7 +466,7 @@ export class SeaMapScene extends Phaser.Scene {
   }
 
   private updateRange() {
-    const r = this.s.fuel / PLANE.fuelPerUnit;
+    const r = this.s.fuel / fuelNeeded(this.s, 1);
     this.range.setPosition(this.s.x, this.s.y).setRadius(r).setVisible(!this.target);
   }
 

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SeaMapScene } from './scenes/SeaMapScene';
+import { DocksScene } from './scenes/DocksScene';
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -10,7 +11,7 @@ new Phaser.Game({
     width: window.innerWidth,
     height: window.innerHeight,
   },
-  scene: [SeaMapScene],
+  scene: [SeaMapScene, DocksScene],
 });
 
 // Friendly "please don't look" screen. Once dismissed on a device, it stays hidden there.

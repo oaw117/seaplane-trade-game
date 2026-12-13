@@ -123,6 +123,7 @@ export const PLANE = {
   name: 'Old Gull',
   speed: 200, // world units per second
   fuelPerUnit: 1 / 22, // fuel burned per world unit flown
+  wearPerUnit: 1 / 250, // condition lost per world unit flown (about 4% per short hop)
 };
 
 export interface Upgrade {
@@ -148,6 +149,7 @@ export const HOLDS: Upgrade[] = [
 
 export const START_MONEY = 100;
 export const FUEL_PRICE = 0.25; // dollars per unit of fuel
+export const REPAIR_PRICE = 0.6; // dollars per point of condition
 export const BUY_MARKUP = 1.15; // harbors sell to you for more than they buy
 export const PRICE_STEP = 0.07; // each crate traded moves the local price by 7%
 export const PRICE_RECOVERY = 0.3; // on each landing, prices close 30% of the gap back to normal

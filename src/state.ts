@@ -1,6 +1,7 @@
 // The player's saved progress, plus the rules for trading and fuel.
 import {
   PLANE,
+  REPAIR_PRICE,
   BUY_MARKUP,
   FUEL_PRICE,
   GOODS,
@@ -27,6 +28,7 @@ export interface GameState {
   tankLevel: number;
   holdLevel: number;
   revealed: [number, number][]; // points where the fog has been cleared
+  condition: number; // plane condition 0-100; worn planes burn more fuel
   landmarks: string[]; // discovered landmark ids
   activeQuest: string | null;
   doneQuests: string[];
@@ -55,6 +57,7 @@ export function newGame(): GameState {
     tankLevel: 0,
     holdLevel: 0,
     revealed: [],
+    condition: 100,
     landmarks: [],
     activeQuest: null,
     doneQuests: [],
@@ -134,8 +137,27 @@ export function recoverPrices(s: GameState) {
   }
 }
 
-export function fuelNeeded(distance: number) {
-  return distance * PLANE.fuelPerUnit;
+/** Fuel to fly a distance. A worn plane burns up to 50% more. */
+export function fuelNeeded(s: GameState, distance: number) {
+  return distance * PLANE.fuelPerUnit * (1 + (100 - s.condition) / 200);
+}
+
+export function wear(s: GameState, distance: number) {
+  s.condition = Math.max(0, s.condition - distance * PLANE.wearPerUnit);
+}
+
+export function repairCost(s: GameState) {
+  return Math.ceil((100 - s.condition) * REPAIR_PRICE);
+}
+
+export function repair(s: GameState): string | null {
+  const missing = 100 - s.condition;
+  if (missing < 0.5) return 'The plane is in perfect shape.';
+  const affordable = Math.min(missing, s.money / REPAIR_PRICE);
+  if (affordable < 1) return 'Not enough money for repairs.';
+  s.condition += affordable;
+  s.money = Math.max(0, s.money - Math.ceil(affordable * REPAIR_PRICE));
+  return null;
 }
 
 export type UpgradeKind = 'tank' | 'hold';

@@ -11,40 +11,43 @@ html, body { margin: 0; padding: 0; height: 100%; background: #0b3d5c; overflow:
 #toast { position: fixed; top: 48px; left: 50%; transform: translateX(-50%); background: #fdf6e3; color: #0b3d5c;
   padding: 8px 14px; border-radius: 8px; font-size: 15px; z-index: 3; max-width: 90vw; text-align: center; }
 
-#harbor { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(520px, 100vw);
-  box-sizing: border-box; max-height: 75vh; overflow-y: auto; background: #fdf6e3; color: #2c3e50;
-  border-radius: 16px 16px 0 0; padding: 14px 16px 18px; z-index: 2; box-shadow: 0 -4px 20px rgba(0,0,0,.3); }
-#harbor h2 { margin: 0 0 4px; color: #0b3d5c; }
-#harbor p { margin: 0 0 6px; font-size: 14px; }
-#harbor-rumor { font-style: italic; color: #7f6a3a; }
-#harbor table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 15px; }
-#harbor th { text-align: left; font-size: 12px; color: #7f8c8d; font-weight: normal; }
-#harbor td { padding: 5px 2px; border-top: 1px solid #e8dcc0; }
-#harbor td.cheap { color: #1e8449; font-weight: bold; }
-#harbor td.dear { color: #c0392b; font-weight: bold; }
+#docks-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px;
+  justify-content: space-between; padding: 10px 14px; background: rgba(11, 61, 92, 0.88); z-index: 2; }
+#docks-bar h2 { margin: 0; font-size: 18px; }
+#docks-bar p { margin: 2px 0 0; font-size: 12px; opacity: 0.85; }
+#docks-bar button { flex: none; }
+#panel { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(520px, 100vw);
+  box-sizing: border-box; max-height: 78vh; overflow-y: auto; background: #fdf6e3; color: #2c3e50;
+  border-radius: 16px 16px 0 0; padding: 14px 16px 18px; z-index: 4; box-shadow: 0 -4px 20px rgba(0,0,0,.3); }
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#panel h2 { margin: 0; color: #0b3d5c; font-size: 20px; }
+#panel p { margin: 6px 0; font-size: 14px; }
+#panel p.rumor { font-style: italic; color: #7f6a3a; }
+#panel table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 15px; }
+#panel th { text-align: left; font-size: 12px; color: #7f8c8d; font-weight: normal; }
+#panel td { padding: 5px 2px; border-top: 1px solid #e8dcc0; }
+#panel td.cheap { color: #1e8449; font-weight: bold; }
+#panel td.dear { color: #c0392b; font-weight: bold; }
+#panel-body > button { margin-top: 4px; }
 button { font-family: inherit; font-size: 15px; border: 0; border-radius: 8px; padding: 8px 12px;
   background: #e8dcc0; color: #2c3e50; cursor: pointer; touch-action: manipulation; }
 button:active { transform: scale(0.96); }
 button:disabled { opacity: 0.4; }
 button.primary { background: #c0392b; color: #fff; }
-button.link { background: none; color: #95a5a6; font-size: 12px; padding: 8px 0 0; }
+button.link { display: block; background: none; color: #95a5a6; font-size: 12px; padding: 12px 0 0; }
 td button { padding: 6px 10px; margin-left: 2px; }
-.harbor-actions { display: flex; gap: 8px; justify-content: space-between; margin-top: 6px; }
-.harbor-actions button { flex: 1; }
+body.in-docks #compass { display: none; }
 
 #shy { position: fixed; inset: 0; z-index: 10; background: rgba(11, 61, 92, 0.96); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .shy-card { max-width: 360px; background: #fdf6e3; color: #2c3e50; border-radius: 16px; padding: 20px; text-align: center; }
 .shy-card h2 { margin: 0 0 8px; color: #0b3d5c; }
 
-#hangar h3 { margin: 10px 0 4px; font-size: 15px; color: #0b3d5c; }
-.hangar-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; }
 
 #quest { position: fixed; top: 38px; left: 50%; transform: translateX(-50%); width: min(520px, 94vw); box-sizing: border-box;
   background: rgba(253, 246, 227, 0.92); color: #2c3e50; font-size: 13px; padding: 6px 10px; border-radius: 0 0 10px 10px; z-index: 2; }
 #compass { position: fixed; right: 12px; top: 44px; width: 34px; height: 34px; border-radius: 50%; background: rgba(253,246,227,.85);
   color: #0b3d5c; font-size: 11px; line-height: 14px; text-align: center; padding-top: 3px; box-sizing: border-box; z-index: 1; font-weight: bold; }
 #quest:not(.hidden) ~ #compass { top: 100px; }
-#harbor h3 { margin: 10px 0 4px; font-size: 15px; color: #0b3d5c; }
 .notice { background: #f3e9cf; border-radius: 8px; padding: 8px; margin-bottom: 6px; font-size: 13px; }
 .notice button { margin-top: 6px; font-size: 13px; }
 .muted { color: #95a5a6; font-size: 13px; }

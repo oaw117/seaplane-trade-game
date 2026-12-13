@@ -8,6 +8,7 @@ import {
   buyUpgrade,
   cargoCount,
   cargoMax,
+  aircraft,
   fuelMax,
   nextUpgrade,
   refuel,
@@ -153,7 +154,7 @@ function renderPanel() {
     }
     case 'repairs': {
       const cost = repairCost(s);
-      body.append(para(`The ${PLANE.name} is at ${Math.round(s.condition)}% condition.`));
+      body.append(para(`The ${aircraft(s).name} is at ${Math.round(s.condition)}% condition.`));
       body.append(para('A worn plane burns more fuel, so long trips get shorter. The mechanic patches you up for a fee.', 'muted'));
       body.append(button(cost > 0 ? `Full repair ($${cost})` : 'Nothing to fix', () => act(repair(s)), cost === 0 || s.money < 1));
       break;
@@ -170,7 +171,10 @@ function renderPanel() {
         body.append(para('There is no hangar here. Upgrades are sold in Port Halcyon and Coral Bay.', 'muted'));
         break;
       }
+      const plane = aircraft(s);
+      body.append(para(`<b>${plane.name}</b>: ${plane.blurb}`));
       const kinds: [UpgradeKind, string][] = [
+        ['aircraft', `Aircraft: ${plane.name} (speed ${plane.value})`],
         ['tank', `Fuel tank: ${fuelMax(s)} units (range about ${Math.round(fuelMax(s) / PLANE.fuelPerUnit)})`],
         ['hold', `Cargo hold: ${cargoMax(s)} crates`],
       ];

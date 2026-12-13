@@ -16,9 +16,10 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../data';
-import { GameState, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
+import { GameState, aircraft, fuelNeeded, wear, load, newGame, recoverPrices, resetSave, save } from '../state';
 import { toast, updateHud } from '../ui';
 import { DocksData } from './DocksScene';
+import { createPlaneIcons, planeIconKey } from '../planeIcons';
 
 // Top-down sea chart under fog. Tap a town (or open water) to fly there; the fog clears as you fly.
 // Everything is placeholder shapes until real art arrives.
@@ -39,7 +40,7 @@ interface Target {
 
 export class SeaMapScene extends Phaser.Scene {
   private s!: GameState;
-  private plane!: Phaser.GameObjects.Triangle;
+  private plane!: Phaser.GameObjects.Image;
   private range!: Phaser.GameObjects.Arc;
   private route!: Phaser.GameObjects.Graphics;
   private fog!: Phaser.GameObjects.RenderTexture;
@@ -69,10 +70,8 @@ export class SeaMapScene extends Phaser.Scene {
 
     this.route = this.add.graphics().setDepth(11);
     this.range = this.add.circle(0, 0, 10).setStrokeStyle(6, 0xfdf6e3, 0.35).setDepth(11);
-    this.plane = this.add
-      .triangle(this.s.x, this.s.y, 0, 56, 28, 0, 56, 56, 0xc0392b)
-      .setStrokeStyle(4, 0xfdf6e3)
-      .setDepth(12);
+    createPlaneIcons(this);
+    this.plane = this.add.image(this.s.x, this.s.y, planeIconKey(aircraft(this.s).id)).setDepth(12);
 
     this.createFog();
     this.discoverLandmarksNear(this.s.x, this.s.y, REVEAL_RADIUS, false);
@@ -94,7 +93,7 @@ export class SeaMapScene extends Phaser.Scene {
     if (!this.target) return;
     const dt = deltaMs / 1000;
     const dist = Phaser.Math.Distance.Between(this.s.x, this.s.y, this.target.x, this.target.y);
-    const step = Math.min(dist, PLANE.speed * dt);
+    const step = Math.min(dist, aircraft(this.s).value * dt);
 
     if (step > 0) {
       const a = Phaser.Math.Angle.Between(this.s.x, this.s.y, this.target.x, this.target.y);
@@ -289,6 +288,7 @@ export class SeaMapScene extends Phaser.Scene {
         this.scene.stop('Docks');
         this.scene.wake();
         document.body.classList.remove('in-docks');
+        this.plane.setTexture(planeIconKey(aircraft(this.s).id)); // in case a new aircraft was bought
         this.updateRange();
         this.centerView();
         this.cameras.main.resetFX();

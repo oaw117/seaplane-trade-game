@@ -8,6 +8,7 @@ import {
   GoodId,
   HARBORS,
   HOLDS,
+  AIRCRAFT,
   TANKS,
   PRICE_RECOVERY,
   PRICE_STEP,
@@ -27,6 +28,7 @@ export interface GameState {
   prices: Record<string, Record<GoodId, number>>;
   tankLevel: number;
   holdLevel: number;
+  aircraftLevel: number;
   revealed: [number, number][]; // points where the fog has been cleared
   condition: number; // plane condition 0-100; worn planes burn more fuel
   landmarks: string[]; // discovered landmark ids
@@ -36,6 +38,7 @@ export interface GameState {
 
 export const fuelMax = (s: GameState) => TANKS[s.tankLevel].value;
 export const cargoMax = (s: GameState) => HOLDS[s.holdLevel].value;
+export const aircraft = (s: GameState) => AIRCRAFT[s.aircraftLevel];
 
 function emptyCargo(): Record<GoodId, number> {
   return { fish: 0, copra: 0, pearls: 0, supplies: 0 };
@@ -56,6 +59,7 @@ export function newGame(): GameState {
     prices,
     tankLevel: 0,
     holdLevel: 0,
+    aircraftLevel: 0,
     revealed: [],
     condition: 100,
     landmarks: [],
@@ -160,11 +164,11 @@ export function repair(s: GameState): string | null {
   return null;
 }
 
-export type UpgradeKind = 'tank' | 'hold';
+export type UpgradeKind = 'tank' | 'hold' | 'aircraft';
 
 export function nextUpgrade(s: GameState, kind: UpgradeKind) {
-  const list = kind === 'tank' ? TANKS : HOLDS;
-  const level = kind === 'tank' ? s.tankLevel : s.holdLevel;
+  const list = kind === 'tank' ? TANKS : kind === 'hold' ? HOLDS : AIRCRAFT;
+  const level = kind === 'tank' ? s.tankLevel : kind === 'hold' ? s.holdLevel : s.aircraftLevel;
   return list[level + 1] ?? null;
 }
 
@@ -174,6 +178,10 @@ export function buyUpgrade(s: GameState, kind: UpgradeKind): string | null {
   if (s.money < up.cost) return `You need $${up.cost}.`;
   s.money -= up.cost;
   if (kind === 'tank') s.tankLevel += 1;
-  else s.holdLevel += 1;
+  else if (kind === 'hold') s.holdLevel += 1;
+  else {
+    s.aircraftLevel += 1;
+    s.condition = 100; // a new aircraft arrives in perfect shape
+  }
   return null;
 }

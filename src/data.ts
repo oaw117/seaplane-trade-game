@@ -132,6 +132,13 @@ export interface Upgrade {
   cost: number;
 }
 
+/** Aircraft you can own. value = cruising speed. Each has its own top-down map icon (see planeIcons.ts). */
+export const AIRCRAFT: (Upgrade & { id: string; blurb: string })[] = [
+  { id: 'gull', name: 'Old Gull', value: 200, cost: 0, blurb: 'A single-engine float plane. Slow, but she always comes home.' },
+  { id: 'pelican', name: 'Pelican', value: 260, cost: 1200, blurb: 'A twin-engine flying boat with a proper hull. Much quicker over open water.' },
+  { id: 'clipper', name: 'Sky Clipper', value: 330, cost: 3500, blurb: 'A great four-engine flying boat, the queen of the ocean routes.' },
+];
+
 /** Fuel tank sizes. Range = fuel / PLANE.fuelPerUnit (about 22 map units per unit of fuel). */
 export const TANKS: Upgrade[] = [
   { name: 'Stock tank', value: 50, cost: 0 }, // ~1100 range: the two starting cities

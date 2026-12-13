@@ -93,6 +93,7 @@ export class SeaMapScene extends Phaser.Scene {
   private traffic: Traffic[] = [];
   private trafficGfx!: Phaser.GameObjects.Graphics;
   private lastWindDay = -1;
+  private dockPoints = new Map<string, { x: number; y: number }>();
   private intelMarks: Phaser.GameObjects.Text[] = [];
   private intelTimer = 0;
 
@@ -145,6 +146,10 @@ export class SeaMapScene extends Phaser.Scene {
     this.range.setVisible(false);
     this.updateHeadingReadout();
     if (this.s.dockedAt) {
+      const dp = this.dockPoint(HARBORS.find((x) => x.id === this.s.dockedAt)!);
+      this.s.x = dp.x;
+      this.s.y = dp.y;
+      this.plane.setPosition(dp.x, dp.y);
       noteAllPrices(this.s, this.s.dockedAt, false);
       this.time.delayedCall(0, () => this.openHarbor(this.s.dockedAt!, false));
     }
@@ -241,7 +246,10 @@ export class SeaMapScene extends Phaser.Scene {
     if (this.chartOpen) return;
 
     const harbor = HARBORS.find(
-      (h) => this.s.known.includes(h.id) && Phaser.Math.Distance.Between(wx, wy, h.x, h.y) < HARBOR_TAP_RADIUS,
+      (h) =>
+        this.s.known.includes(h.id) &&
+        (Phaser.Math.Distance.Between(wx, wy, h.x, h.y) < HARBOR_TAP_RADIUS ||
+          Phaser.Math.Distance.Between(wx, wy, this.dockPoint(h).x, this.dockPoint(h).y) < HARBOR_TAP_RADIUS),
     );
     if (harbor && harbor.id === this.s.dockedAt && !this.target) {
       this.openHarbor(harbor.id);
@@ -250,8 +258,8 @@ export class SeaMapScene extends Phaser.Scene {
     if (this.s.fuel <= 0) return;
 
     // fly to the tapped point (or the town) and stop there
-    const tx = harbor ? harbor.x : wx;
-    const ty = harbor ? harbor.y : wy;
+    const tx = harbor ? this.dockPoint(harbor).x : wx;
+    const ty = harbor ? this.dockPoint(harbor).y : wy;
     const need = this.legFuel(this.s.x, this.s.y, tx, ty);
     if (harbor && need > this.s.fuel) toast(`Bingo fuel! You won't reach ${harbor.name} on what's in the tank.`);
     else if (!harbor && need + this.fuelToNearestHarbor(tx, ty) > this.s.fuel)
@@ -328,11 +336,16 @@ export class SeaMapScene extends Phaser.Scene {
     const fee = Math.min(TOW_FEE, Math.floor(this.s.money));
     this.s.money -= fee;
     this.s.day += 1; // a slow tow
-    this.s.x = nearest.x;
-    this.s.y = nearest.y;
-    this.plane.setPosition(nearest.x, nearest.y);
+    this.s.x = this.dockPoint(nearest).x;
+    this.s.y = this.dockPoint(nearest).y;
+    this.plane.setPosition(this.s.x, this.s.y);
     toast(`Out of fuel! A fishing boat tows you to ${nearest.name} for $${fee}.`);
     this.dock(nearest.id);
+  }
+
+  /** Where a seaplane ties up at a town: on the water at the end of its pier. */
+  private dockPoint(h: { id: string; x: number; y: number }) {
+    return this.dockPoints.get(h.id) ?? { x: h.x, y: h.y };
   }
 
   private nearestKnownHarbor(x: number, y: number) {
@@ -821,6 +834,17 @@ export class SeaMapScene extends Phaser.Scene {
         this.scene.wake(undefined, { chart: true });
         this.cameras.main.resetFX();
       },
+      onWait: () => {
+        this.s.day = Math.floor(this.s.day) + 1;
+        this.moveStorms(1);
+        this.drawPlumes();
+        recoverPrices(this.s);
+        noteAllPrices(this.s, id, false);
+        const settled = settleDays(this.s);
+        if (settled) toast(settled);
+        updateHud(this.s);
+        save(this.s);
+      },
       onReset: () => {
         this.scene.stop('Docks');
         document.body.classList.remove('in-docks');
@@ -1051,6 +1075,8 @@ export class SeaMapScene extends Phaser.Scene {
       g.fillCircle(q.x - uy * 7, q.y + ux * 7, 2.5).fillCircle(q.x + uy * 7, q.y - ux * 7, 2.5);
     }
     const boat = { x: shore.x + ux * 50 + uy * 16, y: shore.y + uy * 50 - ux * 16 };
+    // seaplanes tie up just past the end of the pier, on the water
+    this.dockPoints.set(h.id, { x: shore.x + ux * 110, y: shore.y + uy * 110 });
     g.fillStyle(0xfdf6e3).fillEllipse(boat.x, boat.y, 16, 16);
     // houses: only on land squares near the town, the closest to the shore first
     const spots: { x: number; y: number; d: number }[] = [];

@@ -98,6 +98,7 @@ export interface PanelContext {
   harborId: string;
   onChange: () => void; // money, cargo, fuel or quests changed
   onReset: () => void;
+  onWait?: () => void;
 }
 
 let current: { loc: LocationId; ctx: PanelContext } | null = null;
@@ -226,6 +227,14 @@ function renderPanel() {
     }
     case 'tavern': {
       body.append(para('Pilots and sailors trade gossip over a cold drink.', 'muted'));
+      body.append(button(`Take a room and wait a day ($${WAIT_FEE})`, () => {
+        if (s.money < WAIT_FEE) return act(`You need $${WAIT_FEE}.`);
+        s.money -= WAIT_FEE;
+        ctx.onWait?.();
+        toast(`You sleep in a creaky bed above the bar. It's day ${Math.floor(s.day)}.`);
+        act(null);
+      }, s.money < WAIT_FEE));
+      body.append(para('Let the wind change or a storm blow over. Your crew and pilots still draw wages.', 'muted'));
       const boosted = s.rumBoost === `${h.id}:${Math.floor(s.day)}`;
       for (const tip of priceTips(s, h.id, boosted ? 5 : 2)) body.append(para(`&ldquo;${tip}&rdquo;`, 'rumor'));
       if (boosted) {
@@ -427,6 +436,8 @@ function renderPanel() {
 }
 
 /** Gossip about where goods sell well, based on the real prices at towns you know. */
+const WAIT_FEE = 8;
+
 function priceTips(s: GameState, here: string, count = 2): string[] {
   const tips: { gain: number; text: string }[] = [];
   const origin = HARBORS.find((x) => x.id === here)!;

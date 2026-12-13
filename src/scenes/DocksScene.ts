@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { HARBORS } from '../data';
+import { windAngleAt, windFromName } from '../weather';
+import { backdropSvg, buildingSvg, palmSvg, svgUri } from '../docksArt';
 import { GameState, aircraft } from '../state';
 import { LOCATION_NAMES, LocationId, closeLocation, openLocation, toast } from '../ui';
 
@@ -12,9 +14,10 @@ export interface DocksData {
   onLeave: () => void;
   onChart: () => void;
   onReset: () => void;
+  onWait: () => void;
 }
 
-const W = 1900; // scene width; wider than most screens, so you drag sideways
+const W = 2260; // scene width; wider than most screens, so you drag sideways
 const H = 900;
 const PIER_Y = 640;
 const TAP_SLOP = 12;
@@ -43,6 +46,8 @@ export class DocksScene extends Phaser.Scene {
   private dragStart: { x: number; scrollX: number } | null = null;
   private dragging = false;
   private downAt = { x: 0, y: 0 };
+  private townRight = W;
+  private arrows: HTMLElement[] = [];
 
   constructor() {
     super('Docks');
@@ -54,8 +59,24 @@ export class DocksScene extends Phaser.Scene {
 
   create() {
     const h = HARBORS.find((x) => x.id === this.d.harborId)!;
+    const t = this.theme();
+    // queue the town's SVG artwork the first time we visit, then build the scene
+    const queue = (key: string, svg: { svg: string; width: number; height: number }) => {
+      if (!this.textures.exists(key)) this.load.svg(key, svgUri(svg.svg), { width: svg.width, height: svg.height });
+    };
+    queue(`dk-bg-${h.id}`, { svg: backdropSvg(t, W, H, PIER_Y, SKY_EXTRA, h.color), width: W, height: H + SKY_EXTRA });
+    for (const loc of Object.keys(STYLES) as LocationId[]) {
+      const st = STYLES[loc];
+      queue(`dk-${h.id}-${loc}`, buildingSvg(loc, st.w, st.h, st.wall, st.roof, st.shape, t));
+    }
+    for (const lean of [1, -1]) queue(`dk-palm-${lean}`, palmSvg(lean));
+    this.cameras.main.setBackgroundColor(t.skyTop);
+    this.load.once('complete', () => this.build(h));
+    this.load.start();
+  }
 
-    this.drawBackdrop(h.color);
+  private build(h: (typeof HARBORS)[number]) {
+    this.add.image(0, -SKY_EXTRA, `dk-bg-${h.id}`).setOrigin(0, 0);
 
     const order: LocationId[] = ['fuel', 'repairs', 'market', 'tavern', 'office'];
     if (Object.values(h.hangar).some((levels) => levels && levels.length > 0)) order.push('hangar');
@@ -66,12 +87,13 @@ export class DocksScene extends Phaser.Scene {
       x += st.w + 50;
       if (loc === 'market' || loc === 'office') this.drawPalm(x - 25, PIER_Y, loc === 'office' ? -1 : 1);
     }
-    this.drawPalm(W - 80, PIER_Y, -1);
+    this.drawPalm(Math.min(W - 80, x + 40), PIER_Y, -1);
+    this.townRight = Math.min(W, x + 160);
 
     this.drawPlane(245, PIER_Y + 40);
 
     const cam = this.cameras.main;
-    cam.setBounds(0, -SKY_EXTRA, W, H + SKY_EXTRA);
+    cam.setBounds(0, -SKY_EXTRA, this.townRight, H + SKY_EXTRA);
     this.fit();
     if (this.scale.width < this.scale.height && !hintShown) {
       hintShown = true;
@@ -103,9 +125,70 @@ export class DocksScene extends Phaser.Scene {
     (document.getElementById('btn-docks-chart') as HTMLButtonElement).onclick = () => {
       closeLocation();
       bar.classList.add('hidden');
+      for (const a of this.arrows) a.remove();
+      this.arrows = [];
       this.d.onChart();
     };
     bar.classList.remove('hidden');
+    this.makeArrows();
+    this.showWind();
+  }
+
+  private windsock?: Phaser.GameObjects.Graphics;
+
+  /** Wind readout on the dock bar plus a windsock on the pier. */
+  private showWind() {
+    const s = this.d.s;
+    const a = windAngleAt(s.day);
+    const deg = (Phaser.Math.RadToDeg(a) + 90 + 360) % 360;
+    const arrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+    const el = document.getElementById('docks-wind');
+    if (el) el.textContent = `Day ${Math.floor(s.day)} · Wind from the ${windFromName(s.day)} ${arrows[Math.round(deg / 45) % 8]}`;
+    // windsock: a pole with a striped sock streaming downwind (sideways part of the wind only, as seen from the side)
+    const g = (this.windsock ??= this.add.graphics());
+    g.clear();
+    const px = 400, top = PIER_Y - 230;
+    g.fillStyle(0x3a2617).fillRect(px - 4, top, 8, 216);
+    const dir = Math.cos(a) >= 0 ? 1 : -1;
+    const len = 30 + Math.abs(Math.cos(a)) * 60;
+    for (let k = 0; k < 4; k++) {
+      const x0 = px + dir * (k * len) / 4, x1 = px + dir * ((k + 1) * len) / 4;
+      const h0 = 18 - k * 3, h1 = 18 - (k + 1) * 3;
+      g.fillStyle(k % 2 ? 0xfdfefe : 0xe67e22);
+      g.fillPoints([new Phaser.Math.Vector2(x0, top + 6 - h0 / 2 + k * 3), new Phaser.Math.Vector2(x1, top + 6 - h1 / 2 + (k + 1) * 3), new Phaser.Math.Vector2(x1, top + 6 + h1 / 2 + (k + 1) * 3), new Phaser.Math.Vector2(x0, top + 6 + h0 / 2 + k * 3)], true);
+    }
+    g.lineStyle(2, 0x3a2617).strokeCircle(px, top + 6, 9);
+  }
+
+  /** Arrows at the screen edges show there's more town to see, and scroll when tapped. */
+  private makeArrows() {
+    const cam = this.cameras.main;
+    for (const dir of [-1, 1]) {
+      const el = document.createElement('button');
+      el.className = `docks-arrow ${dir < 0 ? 'left' : 'right'}`;
+      el.textContent = dir < 0 ? '‹' : '›';
+      el.setAttribute('aria-label', dir < 0 ? 'Look left along the docks' : 'Look right along the docks');
+      el.onclick = () => {
+        const target = cam.scrollX + dir * (this.scale.width / cam.zoom) * 0.6;
+        this.tweens.add({ targets: cam, scrollX: target, duration: 350, ease: 'Sine.easeOut' });
+      };
+      document.body.append(el);
+      this.arrows.push(el);
+    }
+    const remove = () => {
+      for (const a of this.arrows) a.remove();
+      this.arrows = [];
+    };
+    this.events.once('shutdown', remove);
+    this.events.once('sleep', remove);
+  }
+
+  update() {
+    if (this.arrows.length < 2) return;
+    const cam = this.cameras.main;
+    const view = cam.worldView;
+    this.arrows[0].classList.toggle('hidden', view.x <= 4);
+    this.arrows[1].classList.toggle('hidden', view.right >= this.townRight - 4);
   }
 
   private fit() {
@@ -117,10 +200,12 @@ export class DocksScene extends Phaser.Scene {
     const viewH = height / cam.zoom;
     // put the pier about 70% of the way down the screen, never showing below the bottom of the scene
     const centerY = Math.min(H - viewH / 2, PIER_Y - viewH * 0.7 + viewH / 2);
-    cam.centerOn(Math.min(0 + viewW / 2, W - viewW / 2), centerY);
+    cam.centerOn(Math.min(0 + viewW / 2, this.townRight - viewW / 2), centerY);
   }
 
   private leave() {
+    for (const a of this.arrows) a.remove();
+    this.arrows = [];
     closeLocation();
     document.getElementById('docks-bar')!.classList.add('hidden');
     this.cameras.main.fadeOut(300);
@@ -133,6 +218,10 @@ export class DocksScene extends Phaser.Scene {
       s: this.d.s,
       harborId: this.d.harborId,
       onChange: this.d.onChange,
+      onWait: () => {
+        this.d.onWait();
+        this.showWind();
+      },
       onReset: () => {
         closeLocation();
         document.getElementById('docks-bar')!.classList.add('hidden');
@@ -147,226 +236,14 @@ export class DocksScene extends Phaser.Scene {
     return THEMES[this.d.harborId] ?? THEMES.halcyon;
   }
 
-  private drawBackdrop(accent: number) {
-    const t = this.theme();
-    const g = this.add.graphics();
-    // sky: deep at the top, warm haze at the horizon
-    g.fillStyle(t.skyTop).fillRect(0, -SKY_EXTRA, W, SKY_EXTRA);
-    g.fillGradientStyle(t.skyTop, t.skyTop, t.skyMid, t.skyMid, 1).fillRect(0, 0, W, PIER_Y * 0.55);
-    g.fillGradientStyle(t.skyMid, t.skyMid, t.haze, t.haze, 1).fillRect(0, PIER_Y * 0.55, W, PIER_Y * 0.45 + 1);
-    // sun with soft rings
-    const sx = t.sunX, sy = t.sunY;
-    for (let k = 5; k >= 1; k--) g.fillStyle(0xfff3d6, 0.07 * k).fillCircle(sx, sy, 60 + k * 40);
-    g.fillStyle(0xfff8e7).fillCircle(sx, sy, 62);
-    // clouds: shaded bottoms, bright tops
-    for (const [cx, cy, sc] of t.clouds) this.cloud(g, cx, cy, sc);
-    // birds
-    g.lineStyle(3, 0x2c3e50, 0.55);
-    for (const [bx, by] of [[700, 120], [740, 100], [780, 135], [1500, 60]]) {
-      g.beginPath().arc(bx - 9, by, 9, Math.PI * 1.1, Math.PI * 1.9).strokePath();
-      g.beginPath().arc(bx + 9, by, 9, Math.PI * 1.1, Math.PI * 1.9).strokePath();
-    }
-
-    // far islands, pale with distance
-    g.fillStyle(t.far, 1);
-    for (const [x, w, h] of t.farHills) g.fillEllipse(x, PIER_Y - 40, w, h);
-    if (t.volcano) {
-      g.fillStyle(t.far).fillTriangle(1250, PIER_Y - 40, 1420, PIER_Y - 270, 1600, PIER_Y - 40);
-      g.fillStyle(0xbdc3c7, 0.55).fillCircle(1430, PIER_Y - 300, 30).fillCircle(1470, PIER_Y - 340, 40).fillCircle(1530, PIER_Y - 370, 50);
-    }
-    // sea, darker towards the viewer
-    g.fillGradientStyle(t.seaFar, t.seaFar, t.seaNear, t.seaNear, 1).fillRect(0, PIER_Y - 60, W, H - PIER_Y + 60);
-    // the near island: hills with jungle on top and a beach in front
-    g.fillStyle(t.hill);
-    for (const [x, w, h] of t.hills) g.fillEllipse(x, PIER_Y - 30, w, h);
-    g.fillStyle(t.jungle);
-    for (const [x, w, h] of t.hills) {
-      for (let k = -3; k <= 3; k++) {
-        const bx = x + (k * w) / 9;
-        const top = PIER_Y - 30 - (h / 2) * Math.sqrt(Math.max(0, 1 - (2 * (bx - x) / w) ** 2));
-        g.fillCircle(bx, top + 26, 34 + ((k * 7 + x) % 3) * 6);
-      }
-    }
-    if (t.lighthouse) this.lighthouse(g, 1650, PIER_Y - 150);
-    g.fillStyle(t.sand).fillRect(0, PIER_Y - 46, W, 34);
-    g.fillStyle(t.sand).fillEllipse(W / 2, PIER_Y - 46, W * 1.2, 26);
-    g.fillStyle(0xffffff, 0.5).fillRect(0, PIER_Y - 14, W, 3); // surf line
-
-    // light on the water and gentle swells
-    g.fillStyle(0xfff3d6, 0.45);
-    for (let k = 0; k < 50; k++) g.fillRect(sx - 140 + ((k * 53) % 280), PIER_Y + 16 + ((k * 37) % 230), 18 + (k % 3) * 10, 3);
-    g.lineStyle(3, 0xffffff, 0.22);
-    for (let y = PIER_Y + 40; y < H; y += 46) {
-      for (let x = ((y / 46) % 2) * 60; x < W; x += 130) {
-        g.beginPath().arc(x, y, 22, Math.PI * 1.15, Math.PI * 1.85).strokePath();
-      }
-    }
-    // a little sailboat out on the water
-    g.fillStyle(0xfdfefe).fillTriangle(1060, PIER_Y + 70, 1060, PIER_Y + 140, 1105, PIER_Y + 140);
-    g.fillStyle(0xf6ddcc).fillTriangle(1056, PIER_Y + 82, 1056, PIER_Y + 140, 1028, PIER_Y + 140);
-    g.fillStyle(0x6e2c00).fillPoints([new Phaser.Math.Vector2(1010, PIER_Y + 142), new Phaser.Math.Vector2(1120, PIER_Y + 142), new Phaser.Math.Vector2(1105, PIER_Y + 156), new Phaser.Math.Vector2(1024, PIER_Y + 156)], true);
-
-    // pier: shadow on the water, posts, deck planks, rope rail
-    g.fillStyle(0x0b3954, 0.35).fillRect(330, PIER_Y + 12, W - 330, 26);
-    for (let x = 340; x < W; x += 110) {
-      g.fillStyle(0x4e342e).fillRect(x, PIER_Y, 18, 130);
-      g.fillStyle(0x6d4c41).fillRect(x, PIER_Y, 7, 130);
-      g.fillStyle(0xffffff, 0.25).fillEllipse(x + 9, PIER_Y + 128, 40, 8); // ripple
-    }
-    g.fillStyle(0x8d6e63).fillRect(320, PIER_Y - 14, W - 320, 26);
-    g.fillStyle(0xa1887f).fillRect(320, PIER_Y - 14, W - 320, 6);
-    g.lineStyle(2, 0x5d4037, 0.8);
-    for (let x = 320; x < W; x += 34) g.lineBetween(x, PIER_Y - 14, x, PIER_Y + 12);
-    // bunting in the town's colour, sagging between poles
-    g.lineStyle(2, 0x2c3e50, 0.6);
-    const poleXs = [420, 900, 1380, W - 80];
-    for (const px of poleXs) g.fillStyle(0x5d4037).fillRect(px - 4, 90, 8, PIER_Y - 104);
-    for (let k = 0; k < poleXs.length - 1; k++) {
-      const a = poleXs[k], b = poleXs[k + 1];
-      const pts: Phaser.Math.Vector2[] = [];
-      for (let u = 0; u <= 1.001; u += 0.05) pts.push(new Phaser.Math.Vector2(a + (b - a) * u, 100 + Math.sin(Math.PI * u) * 40));
-      g.strokePoints(pts);
-      for (let u = 0.06; u < 0.96; u += 0.09) {
-        const fx = a + (b - a) * u, fy = 100 + Math.sin(Math.PI * u) * 40;
-        g.fillStyle(Math.round(u * 11) % 2 ? accent : 0xfdf6e3).fillTriangle(fx - 12, fy, fx + 12, fy, fx, fy + 28);
-      }
-    }
-  }
-
-  private cloud(g: Phaser.GameObjects.Graphics, cx: number, cy: number, sc: number) {
-    g.fillStyle(0xd6dbdf, 0.9);
-    g.fillEllipse(cx, cy + 14 * sc, 250 * sc, 60 * sc);
-    g.fillStyle(0xffffff, 0.95);
-    g.fillEllipse(cx - 70 * sc, cy, 140 * sc, 70 * sc).fillEllipse(cx + 10 * sc, cy - 25 * sc, 160 * sc, 100 * sc).fillEllipse(cx + 85 * sc, cy, 130 * sc, 66 * sc);
-  }
-
-  private lighthouse(g: Phaser.GameObjects.Graphics, x: number, base: number) {
-    g.fillStyle(0xfdfefe).fillPoints([new Phaser.Math.Vector2(x - 22, base), new Phaser.Math.Vector2(x + 22, base), new Phaser.Math.Vector2(x + 13, base - 150), new Phaser.Math.Vector2(x - 13, base - 150)], true);
-    g.fillStyle(0xc0392b).fillRect(x - 19, base - 50, 38, 20).fillRect(x - 16, base - 110, 32, 18);
-    g.fillStyle(0x2c3e50).fillRect(x - 18, base - 170, 36, 22);
-    g.fillStyle(0xf9e79f).fillRect(x - 12, base - 166, 24, 14);
-    g.fillStyle(0xc0392b).fillTriangle(x - 20, base - 170, x + 20, base - 170, x, base - 196);
-  }
-
   private drawBuilding(loc: LocationId, cx: number, st: BuildingStyle) {
-    const t = this.theme();
-    const g = this.add.graphics();
-    const left = cx - st.w / 2;
     const floor = PIER_Y - 14;
     const top = floor - st.h;
-    // shadow cast to the right
-    g.fillStyle(0x000000, 0.12).fillRect(left + 12, top + 12, st.w, st.h);
-    // wooden walls: base colour, plank lines, darker lower boards
-    g.fillStyle(st.wall).fillRect(left, top, st.w, st.h);
-    g.lineStyle(2, 0x000000, 0.12);
-    for (let x = left + 16; x < left + st.w; x += 16) g.lineBetween(x, top + 4, x, floor);
-    g.fillStyle(0x000000, 0.1).fillRect(left, floor - 30, st.w, 30);
-    g.fillStyle(0xffffff, 0.12).fillRect(left, top, 8, st.h);
-    g.lineStyle(3, 0x2c3e50, 0.55).strokeRect(left, top, st.w, st.h);
-
-    // roofs
-    const thatch = t.thatch && loc !== 'hangar' && loc !== 'fuel';
-    if (st.shape === 'gable' || thatch) {
-      const peak = top - (thatch ? 95 : 80);
-      g.fillStyle(thatch ? 0xb9935a : st.roof).fillTriangle(left - 22, top + 6, left + st.w + 22, top + 6, cx, peak);
-      if (thatch) {
-        g.lineStyle(3, 0x8b6914, 0.7);
-        for (let k = 0; k < 14; k++) {
-          const u = k / 13;
-          g.lineBetween(cx, peak + 4, left - 22 + u * (st.w + 44), top + 10);
-        }
-        g.fillStyle(0x9a7b4f);
-        for (let x = left - 22; x < left + st.w + 22; x += 14) g.fillTriangle(x, top + 4, x + 14, top + 4, x + 7, top + 18);
-      } else {
-        g.fillStyle(0x000000, 0.18).fillTriangle(cx, peak, left + st.w + 22, top + 6, cx, top + 6);
-        g.lineStyle(2, 0x000000, 0.2);
-        for (let k = 1; k < 8; k++) {
-          const u = k / 8;
-          g.lineBetween(cx + (left - 22 - cx) * u, peak + (top + 6 - peak) * u, cx + (left + st.w + 22 - cx) * u, peak + (top + 6 - peak) * u);
-        }
-      }
-    } else if (st.shape === 'flat') {
-      g.fillStyle(st.roof).fillRect(left - 12, top - 20, st.w + 24, 24);
-      g.fillStyle(0x000000, 0.2).fillRect(left - 12, top, st.w + 24, 4);
-    } else if (st.shape === 'awning') {
-      g.fillStyle(st.roof).fillRect(left - 6, top - 26, st.w + 12, 26);
-      const n = 8;
-      const aw = (st.w + 40) / n;
-      for (let k = 0; k < n; k++) {
-        g.fillStyle(k % 2 ? 0xfdfefe : st.roof);
-        g.fillRect(left - 20 + k * aw, top + 6, aw, 46);
-        g.fillCircle(left - 20 + k * aw + aw / 2, top + 52, aw / 2);
-      }
-      // produce crates out front
-      for (let k = 0; k < 3; k++) {
-        g.fillStyle(0x8d6e63).fillRect(left + 20 + k * 44, floor - 34, 38, 34);
-        g.fillStyle([0xf4d03f, 0xe67e22, 0x27ae60][k]).fillCircle(left + 30 + k * 44, floor - 36, 8).fillCircle(left + 46 + k * 44, floor - 38, 8);
-      }
-    } else if (st.shape === 'arch') {
-      // corrugated arch hangar
-      g.fillStyle(st.roof).fillEllipse(cx, top + 4, st.w + 24, 170);
-      g.lineStyle(2, 0x000000, 0.18);
-      for (let x = left - 8; x < left + st.w + 10; x += 14) g.lineBetween(x, top - 70 + Math.abs(x - cx) * 0.45, x, top + 4);
-      g.fillStyle(st.wall).fillRect(left, top, st.w, 14);
-    }
-
-    // doors and windows
-    if (loc === 'hangar') {
-      g.fillStyle(0x1b2631).fillRect(cx - 105, floor - 160, 210, 160);
-      g.lineStyle(3, 0x566573);
-      for (let x = cx - 105; x <= cx + 105; x += 35) g.lineBetween(x, floor - 160, x, floor);
-      // a plane's nose peeking out
-      g.fillStyle(0x2e86c1).fillEllipse(cx, floor - 50, 120, 40);
-      g.fillStyle(0x1b2631).fillRect(cx - 6, floor - 90, 12, 80);
-    } else {
-      g.fillStyle(0x4e342e).fillRect(cx - 24, floor - 84, 48, 84);
-      g.fillStyle(0xf5b041).fillCircle(cx + 14, floor - 42, 3);
-      const winY = top + 34;
-      for (const wx of [left + 18, left + st.w - 62]) {
-        if (st.w < 170 && wx !== left + 18) continue;
-        g.fillStyle(0xfdebd0).fillRect(wx, winY, 44, 38);
-        g.lineStyle(3, 0x5d4037).strokeRect(wx, winY, 44, 38).lineBetween(wx + 22, winY, wx + 22, winY + 38);
-        g.fillStyle(t.shutter).fillRect(wx - 12, winY, 10, 38).fillRect(wx + 46, winY, 10, 38);
-        g.fillStyle(0xc0392b).fillRect(wx, winY + 40, 44, 8); // window box
-        g.fillStyle(0xf1948a).fillCircle(wx + 10, winY + 40, 5).fillCircle(wx + 30, winY + 39, 5);
-      }
-    }
-    if (loc === 'fuel') {
-      for (const k of [0, 1]) {
-        const px = left + st.w + 14 + k * 42;
-        g.fillStyle(0xc0392b).fillRoundedRect(px, floor - 96, 32, 96, 6);
-        g.fillStyle(0xfdfefe).fillCircle(px + 16, floor - 74, 10);
-        g.fillStyle(0xf4d03f).fillRect(px + 4, floor - 108, 24, 14);
-      }
-      // stacked oil drums
-      g.fillStyle(0x1f618d);
-      for (const [dx, dy] of [[-60, 0], [-30, 0], [-45, -36]]) g.fillRoundedRect(left + dx, floor - 36 + dy, 28, 36, 4);
-    }
-    if (loc === 'tavern') {
-      // lanterns and a barrel
-      for (const lx of [left + 10, left + st.w - 10]) {
-        g.lineStyle(2, 0x2c3e50).lineBetween(lx, top + 6, lx, top + 26);
-        g.fillStyle(0xf5b041).fillCircle(lx, top + 34, 9);
-      }
-      g.fillStyle(0x6e2c00).fillRoundedRect(left + st.w + 8, floor - 46, 36, 46, 8);
-      g.lineStyle(3, 0x2c3e50, 0.6).lineBetween(left + st.w + 8, floor - 32, left + st.w + 44, floor - 32).lineBetween(left + st.w + 8, floor - 14, left + st.w + 44, floor - 14);
-    }
-    if (loc === 'repairs') {
-      g.fillStyle(0x7f8c8d).fillCircle(left + st.w - 40, top + 100, 22);
-      g.fillStyle(st.wall).fillCircle(left + st.w - 40, top + 100, 10);
-      g.fillStyle(0x7f8c8d);
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        g.fillCircle(left + st.w - 40 + Math.cos(a) * 24, top + 100 + Math.sin(a) * 24, 6);
-      }
-    }
-    if (loc === 'office') {
-      g.fillStyle(0x5d4037).fillRect(cx + 70, top - 120, 6, 104);
-      g.fillStyle(this.theme().flag).fillTriangle(cx + 76, top - 120, cx + 76, top - 88, cx + 126, top - 104);
-    }
+    this.add.image(cx, floor + 2, `dk-${this.d.harborId}-${loc}`).setOrigin(0.5, 1);
+    const thatch = this.theme().thatch && loc !== 'hangar' && loc !== 'fuel';
 
     // hanging signboard
-    const signY = top - (st.shape === 'gable' || thatch ? 120 : 60);
+    const signY = top - (st.shape === 'gable' || thatch ? 128 : st.shape === 'arch' ? 90 : 60);
     const sign = this.add
       .text(cx, signY, LOCATION_NAMES[loc], {
         fontFamily: 'Georgia, serif',
@@ -378,6 +255,10 @@ export class DocksScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 1);
     sign.setShadow(3, 3, 'rgba(0,0,0,0.3)', 2, false, true);
+    const frame = this.add.graphics();
+    const b = sign.getBounds();
+    frame.lineStyle(3, 0x3a2617).strokeRoundedRect(b.x - 2, b.y - 2, b.width + 4, b.height + 4, 4);
+    frame.lineStyle(2, 0x3a2617).lineBetween(b.x + 18, b.bottom + 2, b.x + 18, Math.max(b.bottom + 2, top - 8)).lineBetween(b.right - 18, b.bottom + 2, b.right - 18, Math.max(b.bottom + 2, top - 8));
 
     const zone = this.add.zone(cx, (top + PIER_Y) / 2 - 40, st.w + 40, st.h + 160).setInteractive({ useHandCursor: true });
     zone.on('pointerup', (p: Phaser.Input.Pointer) => {
@@ -389,35 +270,9 @@ export class DocksScene extends Phaser.Scene {
   }
 
   private drawPalm(x: number, groundY: number, lean = 1) {
-    const g = this.add.graphics();
-    // curved, segmented trunk
-    const pts: Phaser.Math.Vector2[] = [];
-    for (let u = 0; u <= 1.001; u += 0.1) pts.push(new Phaser.Math.Vector2(x + lean * 50 * u * u, groundY - 14 - 280 * u));
-    for (let k = 0; k < pts.length - 1; k++) {
-      g.lineStyle(18 - k, k % 2 ? 0x8d6e63 : 0x795548).lineBetween(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y);
-    }
-    const top = pts[pts.length - 1];
-    // fronds: arcs with leaflets
-    const angles = [-2.9, -2.4, -1.9, -1.3, -0.7, -0.25, 0.25];
-    for (const a of angles) {
-      const len = 150;
-      const droop = 0.9;
-      let px = top.x, py = top.y;
-      for (let k = 1; k <= 10; k++) {
-        const u = k / 10;
-        const ang = a + droop * u * u * (Math.cos(a) > 0 ? 1 : -1);
-        const nx = top.x + Math.cos(ang) * len * u;
-        const ny = top.y + Math.sin(ang) * len * u + 40 * u * u;
-        g.lineStyle(5, 0x1e8449).lineBetween(px, py, nx, ny);
-        g.lineStyle(4, k % 2 ? 0x27ae60 : 0x229954);
-        const nl = 26 * (1 - u * 0.5);
-        g.lineBetween(nx, ny, nx + Math.cos(ang + 1.2) * nl, ny + Math.sin(ang + 1.2) * nl + 8);
-        g.lineBetween(nx, ny, nx + Math.cos(ang - 1.2) * nl, ny + Math.sin(ang - 1.2) * nl + 8);
-        px = nx;
-        py = ny;
-      }
-    }
-    g.fillStyle(0x6e4b2a).fillCircle(top.x - 8, top.y + 10, 10).fillCircle(top.x + 8, top.y + 12, 10).fillCircle(top.x, top.y + 20, 10);
+    const tex = this.textures.get(`dk-palm-${lean}`).getSourceImage() as HTMLImageElement;
+    const baseX = 180 - lean * 30;
+    this.add.image(x, groundY - 10, `dk-palm-${lean}`).setOrigin(baseX / tex.width, 1);
   }
 
   /** Your own aircraft, moored at the end of the pier and rocking gently on the swell. */
